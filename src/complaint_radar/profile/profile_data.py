@@ -13,10 +13,10 @@ from complaint_radar.config import (
     DOCS_DIR,
     PROCESSED_DIR,
     RAW_DIR,
-    REFERENCE_DIR,
     REPO_ROOT,
     SAMPLES_DIR,
 )
+from complaint_radar.reference import STATE_CODES
 from complaint_radar.validate.checks import parquet_rel
 
 log = logging.getLogger(__name__)
@@ -233,21 +233,20 @@ def join_coverage(con: duckdb.DuckDBPyConnection) -> list[str]:
             f"- Narratives with text whose complaint ID exists in Source A: {matched:,} of "
             f"{total:,} ({matched / total:.2%})"
         )
-    codes = REFERENCE_DIR / "state_codes.csv"
+    postal = ", ".join(f"'{code}'" for code in STATE_CODES)
     total, matched, top_other = con.execute(
         f"""
-        WITH c AS (SELECT state FROM {complaints}),
-             r AS (SELECT postal FROM read_csv('{codes}', all_varchar=true))
-        SELECT count(*), count(*) FILTER (WHERE state IN (SELECT postal FROM r)),
+        WITH c AS (SELECT state FROM {complaints})
+        SELECT count(*), count(*) FILTER (WHERE state IN ({postal})),
                (SELECT string_agg(state || ' ' || n, ', ') FROM (
-                   SELECT state, count(*) AS n FROM c WHERE state NOT IN (SELECT postal FROM r)
+                   SELECT state, count(*) AS n FROM c WHERE state NOT IN ({postal})
                    AND state IS NOT NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 6))
         FROM c
         """
     ).fetchone()
     lines.append(
         f"- Complaint `state` values that map to a state, DC or Puerto Rico in "
-        f"`data/reference/state_codes.csv` (the key for joining Census population): "
+        f"`complaint_radar.reference.STATE_CODES` (the key for joining Census population): "
         f"{matched:,} of {total:,} ({matched / total:.2%}). Largest other values: {top_other}."
     )
     lines += [

@@ -32,6 +32,3 @@ infra/cdk.out/
 # CSV files are never uploaded (they can be very large)
 *.csv
 logs/
-# Exceptions required by KICKOFF.md: small reference and sample files (each under 5 MB) are committed
-!data/reference/*.csv
-!data/samples/*.csv
