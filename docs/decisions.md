@@ -20,3 +20,6 @@
 | 2026-12-11 | Test samples are 500-row Parquet files committed in `data/samples/` | Griz approved; CI can run every test without CSV files |
 | 2026-12-11 | Removed `.env.example`, `.gitkeep` placeholders and empty later-phase folders | Griz: no unused files in the repository |
 | 2026-12-11 | Added FRED (St. Louis Fed, source: U.S. Census Bureau) as a keyless fallback for state population | Keeps the pipeline working if the Census API key is missing |
+| 2026-12-11 | Manual crosswalk decisions live in `src/complaint_radar/entity/crosswalk_overrides.yaml` and override automatic matches; every named charter and LEI must exist in the downloaded data | Reviewable in git without CSV files; typos fail loudly instead of silently |
+| 2026-12-11 | Excluded companies (not FDIC-insured banks or HMDA lenders) are left out of size comparisons | A bank-size denominator would be meaningless for debt collectors and fintechs |
+| 2026-12-11 | Crosswalk normalization expands ASSN to ASSOCIATION | FDIC lists USAA's holding company as UNITED SERVICES AUTOMOBILE ASSN |

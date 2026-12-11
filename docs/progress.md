@@ -19,3 +19,8 @@
 - **Step 0.7 (2026-12-10):** Crosswalk built for the top 100 companies over 24 months: 24 matched, 29 need
   review, 47 unmatched. Matched companies cover 3.5% of all complaints in the window and 27.9% once the
   three credit bureaus (87% of the window) are excluded.
+- **Crosswalk overrides (2026-12-11):** Griz approved manual decisions in
+  `src/complaint_radar/entity/crosswalk_overrides.yaml`: 6 matches (U.S. Bancorp, Santander, USAA, Fifth Third,
+  Bread Financial, Ocwen) and 22 companies marked as not banks or HMDA lenders. Result: 30 matched, 22
+  excluded, 2 left for review (T.S. Holdings, HW Holding), 46 unmatched. Matched companies cover 4.0% of all
+  complaints in the 24-month window and 31.5% once the three credit bureaus are excluded.
