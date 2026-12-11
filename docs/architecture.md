@@ -1,6 +1,6 @@
 # Architecture (Phase 1 and later): design only
 
-Nothing here is deployed. Before any deployment: estimate the monthly cost, show the estimate and the exact
+Nothing here is deployed. Account setup steps and a priced monthly estimate are in `docs/aws_setup.md`. Before any deployment: estimate the monthly cost, show the estimate and the exact
 `cdk diff`, and wait for Griz's approval.
 
 ## Daily pipeline
@@ -46,4 +46,4 @@ the hour.
 
 - Region (default proposal: `us-east-1`).
 - Whether the Lambda should also refresh FDIC quarterly data, or leave that as a local monthly job.
-- Athena per-query scan cap (proposal: 1 GB).
+- Athena per-query scan cap (recommendation: 250 MB; see `docs/aws_setup.md`).
