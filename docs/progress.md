@@ -15,7 +15,7 @@
   rows), C (4,778 and 4,926 filers; volumes for 312 lenders per year, 335 distinct LEIs), B (21 ZIPs, 17,533,918 rows). E is BLOCKED:
   the Census API needs a key and www2.census.gov rejects automated downloads.
 - **Step 0.6 (2026-12-10):** 25 of 26 validation checks pass (the failure is Census, which has no data yet).
-  Profile written to `docs/data_profile.md`; samples generated locally in `data/samples/` (not committed).
+  Profile written to `docs/data_profile.md`; 500-row Parquet samples saved in `data/samples/`.
 - **Step 0.7 (2026-12-10):** Crosswalk built for the top 100 companies over 24 months: 24 matched, 29 need
   review, 47 unmatched. Matched companies cover 3.5% of all complaints in the window and 27.9% once the
   three credit bureaus (87% of the window) are excluded.

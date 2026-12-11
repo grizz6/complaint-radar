@@ -16,4 +16,7 @@
 | 2026-12-10 | Narratives: one Parquet file, de-duplicated on complaint ID keeping the latest export | No duplicates were found across the 21 exports |
 | 2026-12-10 | Crosswalk fuzzy matches auto-accept only with token set ratio >= 92, the same first word, and token sort ratio >= 70; ties broken by first word then token sort ratio | Token set ratio alone scored 100 for unrelated names sharing one generic word |
 | 2026-12-10 | Crosswalk normalization also strips BCORP, BANCORPORATION, BANCSHARES, COMPANY, LTD, LP and expands FINL | FDIC holding company names abbreviate these |
-| 2026-12-10 | No CSV files in the repository (Griz's rule, relayed 2026-12-10): state codes live in `complaint_radar/reference.py`; samples and crosswalk CSVs stay local | Tests that need samples skip when the files are absent, as in CI |
+| 2026-12-10 | No CSV files in the repository (Griz's rule): state codes live in `complaint_radar/reference.py`; crosswalk CSVs stay local | Griz's rule; CSVs can be very large |
+| 2026-12-11 | Test samples are 500-row Parquet files committed in `data/samples/` | Griz approved; CI can run every test without CSV files |
+| 2026-12-11 | Removed `.env.example`, `.gitkeep` placeholders and empty later-phase folders | Griz: no unused files in the repository |
+| 2026-12-11 | Added FRED (St. Louis Fed, source: U.S. Census Bureau) as a keyless fallback for state population | Keeps the pipeline working if the Census API key is missing |
