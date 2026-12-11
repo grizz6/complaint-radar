@@ -81,3 +81,17 @@ def test_summarize_hmda_aggregations_from_live_response_shape() -> None:
     assert totals["originations"] == 1311
     assert totals["originated_amount"] == 3.83175e8
     assert totals["purchased_loans"] == 1
+
+
+def test_parse_fred_series_converts_thousands_and_skips_missing() -> None:
+    from complaint_radar.ingest.census import parse_fred_series
+
+    text = "observation_date,MOPOP\n2024-01-01,6243.544\n2025-01-01,6270.541\n2026-01-01,.\n"
+    assert parse_fred_series(text, "MOPOP") == [(2024, 6243544), (2025, 6270541)]
+
+
+def test_redact_removes_api_key() -> None:
+    from complaint_radar.ingest.census import redact
+
+    url = "https://api.census.gov/data/2024/acs/acs5?get=NAME&key=abc123"
+    assert "abc123" not in redact(f"HTTP 500 for {url}", "abc123")

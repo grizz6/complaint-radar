@@ -1,0 +1,67 @@
+# Manual crosswalk decisions, approved by Griz on 2026-12-11.
+# They replace the automatic match for the named CFPB company (exact spelling from the CFPB data).
+#
+#   action: match    -> use these FDIC charters (CERT) and/or HMDA lender IDs (LEI).
+#                       Each charter is rolled up to its holding company, as automatic matches are.
+#   action: exclude  -> not an FDIC-insured bank or HMDA lender; left out of size comparisons.
+
+overrides:
+  # Matches
+  - cfpb_company: "U.S. BANCORP"
+    action: match
+    fdic_certs: [6548]  # U.S. Bank National Association
+    hmda_leis: [6BYL5QZYBDK8S7L73M02]
+    note: "Normalized name 'US' was too short for an automatic match"
+  - cfpb_company: "SANTANDER HOLDINGS USA, INC."
+    action: match
+    fdic_certs: [29950]  # Santander Bank, N.A.
+    hmda_leis: []
+    note: "FDIC lists the holding company as BANCO SANTANDER SA"
+  - cfpb_company: "UNITED SERVICES AUTOMOBILE ASSOCIATION"
+    action: match
+    fdic_certs: [32188]  # USAA Federal Savings Bank
+    hmda_leis: [C5654JQHZUHN0772B561]
+    note: "FDIC abbreviates the holding company as UNITED SERVICES AUTOMOBILE ASSN"
+  - cfpb_company: "FIFTH THIRD FINANCIAL CORPORATION"
+    action: match
+    fdic_certs: [6672]  # Fifth Third Bank, National Association
+    hmda_leis: [QFROUN1UWUYU0DVIWD51]
+    note: "FDIC holding company is FIFTH THIRD BCORP"
+  - cfpb_company: "Bread Financial Holdings, Inc."
+    action: match
+    fdic_certs: [57570]  # Comenity Capital Bank
+    hmda_leis: []
+    note: "Bread Financial's card bank; ownership confirmed by Griz, not by the data"
+  - cfpb_company: "Ocwen Financial Corporation"
+    action: match
+    fdic_certs: []
+    hmda_leis: [PAOOWF3GUFM46FBSP561]  # PHH Mortgage Corporation
+    note: "Ocwen's mortgage servicing subsidiary; ownership confirmed by Griz, not by the data"
+
+  # Not banks or HMDA lenders (debt collectors and debt buyers)
+  - {cfpb_company: "CBC Companies, Inc.", action: exclude}
+  - {cfpb_company: "Resurgent Capital Services L.P.", action: exclude}
+  - {cfpb_company: "ENCORE CAPITAL GROUP INC.", action: exclude}
+  - {cfpb_company: "CCS Financial Services, Inc.", action: exclude}
+  - {cfpb_company: "Kriya Capital, LLC", action: exclude}
+  - {cfpb_company: "Spring Oaks Capital, LLC", action: exclude}
+  - {cfpb_company: "Rowland Avenue Management, Inc. A/KA Columbia Debt Recovery, LLC d/b/a Genesis", action: exclude}
+  - {cfpb_company: "Harris & Harris, Ltd.", action: exclude}
+  - {cfpb_company: "SUNRISE CREDIT SERVICES, INC", action: exclude}
+  - {cfpb_company: "NCB Management Services Inc.", action: exclude}
+  - {cfpb_company: "Security Credit Services, LLC", action: exclude}
+  - {cfpb_company: "V and H Portfolio", action: exclude}
+  - {cfpb_company: "Central Portfolio Control Inc.", action: exclude}
+  - {cfpb_company: "Source Receivables Management LLC", action: exclude}
+
+  # Not banks or HMDA lenders (fintechs, servicers and captive auto lenders)
+  - {cfpb_company: "Chime Financial Inc", action: exclude}
+  - {cfpb_company: "Self Financial Inc.", action: exclude}
+  - {cfpb_company: "ENOVA INTERNATIONAL, INC.", action: exclude}
+  - {cfpb_company: "Fidelity National Information Services, Inc. (FNIS)", action: exclude}
+  - {cfpb_company: "EdFinancial Services", action: exclude}
+  - {cfpb_company: "General Motors Financial Company, Inc.", action: exclude}
+  - {cfpb_company: "HYUNDAI CAPITAL AMERICA", action: exclude}
+  - {cfpb_company: "Global Lending Services LLC", action: exclude}
+
+  # Left for later: T.S. Holdings and HW Holding, Inc (unclear what they are).

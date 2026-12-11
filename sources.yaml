@@ -190,7 +190,17 @@ sources:
         kind: file
         url: https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/state/totals/NST-EST2025-alldata.csv
         format: csv
-        notes: "Live 2026-12-10: Vintage 2025 state population estimates, last modified 2026-12-06."
+        notes: "Live 2026-12-10: Vintage 2025 state population estimates, last modified 2026-12-06. Automated requests receive an HTML 'Request Rejected' page (status 200), so this method fails without a browser."
+      - name: fred_state_population
+        kind: api
+        url: https://fred.stlouisfed.org/graph/fredgraph.csv
+        params: {id: "{postal}POP"}
+        format: csv (observation_date, value in thousands of persons)
+        notes: "Live 2026-12-11: no key needed. FRED (Federal Reserve Bank of St. Louis) republishes the Census Bureau's annual resident population estimates; series pages list 'Source: U.S. Census Bureau', units 'Thousands of Persons', frequency Annual. Latest observation 2025. PRPOP returns 404, so Puerto Rico is not covered."
+      - name: manual_inbox
+        kind: manual
+        inbox: data/inbox/census/
+        notes: "Download the popest_state_csv file in a browser and save it in the inbox."
     outputs:
       raw: data/raw/census/
       processed: data/processed/census/

@@ -10,8 +10,8 @@ compared fairly.
 
 ## Status
 
-Phase 0 (environment, data acquisition, validation and profiling) is complete except for Census
-population, which needs a free API key. See [docs/progress.md](docs/progress.md),
+Phase 0 (environment, data acquisition, validation and profiling) is complete: five sources
+acquired and all 27 validation checks passing. See [docs/progress.md](docs/progress.md),
 [docs/data_profile.md](docs/data_profile.md) and [docs/architecture.md](docs/architecture.md).
 
 ## Data sources
@@ -48,9 +48,8 @@ Data files are never committed. Tests that need the local samples skip when they
 |---|---|
 | `src/complaint_radar/` | Ingestion, validation, profiling and company matching code |
 | `sources.yaml` | Registry of every data source, URL and acquisition method |
-| `data/` | Local data (raw, interim and processed are gitignored; samples and reference CSVs are committed) |
+| `data/` | Local data, never uploaded except small Parquet samples and the provenance record |
 | `docs/` | Progress log, data access log, data profile and decisions |
-| `infra/`, `dbt/`, `dashboards/` | Placeholders for later phases |
 
 ## Built with
 

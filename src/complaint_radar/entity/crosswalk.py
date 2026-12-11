@@ -27,14 +27,18 @@ import logging
 import re
 from collections import defaultdict
 from dataclasses import dataclass
+from pathlib import Path
 
 import duckdb
+import yaml
 from rapidfuzz import fuzz, process
 
 from complaint_radar.config import PROCESSED_DIR, REFERENCE_DIR
 from complaint_radar.validate.checks import parquet_rel
 
 log = logging.getLogger(__name__)
+
+OVERRIDES_PATH = Path(__file__).with_name("crosswalk_overrides.yaml")
 
 TOP_N = 100
 WINDOW_MONTHS = 24
@@ -62,7 +66,7 @@ SUFFIXES = {
     "LP",
 }
 PHRASES = ("NATIONAL ASSOCIATION",)
-ABBREVIATIONS = {"FINL": "FINANCIAL"}  # FDIC holding company names abbreviate these
+ABBREVIATIONS = {"FINL": "FINANCIAL", "ASSN": "ASSOCIATION"}  # FDIC abbreviates these
 SHORT_NAME = 3  # exact matches on normalized names this short or shorter go to review
 
 # The three nationwide credit reporting companies are not lenders, so coverage is also reported
@@ -164,6 +168,69 @@ def fdic_index(con: duckdb.DuckDBPyConnection) -> tuple[dict[str, set[str]], dic
     return names, groups
 
 
+def load_overrides(path: Path = OVERRIDES_PATH) -> dict[str, dict]:
+    """Manual decisions keyed by exact CFPB company name (see crosswalk_overrides.yaml)."""
+    entries = yaml.safe_load(path.read_text())["overrides"]
+    out: dict[str, dict] = {}
+    for entry in entries:
+        name, action = entry["cfpb_company"], entry["action"]
+        if action not in ("match", "exclude"):
+            raise ValueError(f"Unknown action {action!r} for {name}")
+        if action == "match" and not (entry.get("fdic_certs") or entry.get("hmda_leis")):
+            raise ValueError(f"Override for {name} matches nothing")
+        if name in out:
+            raise ValueError(f"Duplicate override for {name}")
+        out[name] = {
+            "action": action,
+            "fdic_certs": [str(c) for c in entry.get("fdic_certs") or []],
+            "hmda_leis": [str(lei) for lei in entry.get("hmda_leis") or []],
+        }
+    return out
+
+
+def apply_override(
+    row: dict,
+    override: dict,
+    groups: dict[str, dict],
+    hmda_names: dict[str, set[str]],
+) -> dict:
+    """Replace a row's match with a manual decision, rolling charters up to holding companies."""
+    blank = {
+        "fdic_holding_company": "",
+        "fdic_certs": "",
+        "fdic_total_assets_thousands": "",
+        "hmda_leis": "",
+        "fdic_matched_name": "",
+        "hmda_matched_name": "",
+        "match_score": "",
+        "needs_review": False,
+    }
+    if override["action"] == "exclude":
+        return {**row, **blank, "match_method": "excluded"}
+    cert_group = {cert: key for key, g in groups.items() for cert in g["certs"]}
+    known_leis = set().union(*hmda_names.values()) if hmda_names else set()
+    missing = [c for c in override["fdic_certs"] if c not in cert_group]
+    missing += [lei for lei in override["hmda_leis"] if lei not in known_leis]
+    if missing:
+        raise ValueError(f"Override for {row['cfpb_company']} names unknown IDs: {missing}")
+    keys = list(dict.fromkeys(cert_group[c] for c in override["fdic_certs"]))
+    chosen = [groups[k] for k in keys]
+    leis = set(override["hmda_leis"])
+    for group in chosen:
+        for bank in group["banks"]:
+            leis |= hmda_names.get(normalize(bank), set())
+    methods = (["fdic:override"] if chosen else []) + (["hmda:override"] if leis else [])
+    return {
+        **row,
+        **blank,
+        "fdic_holding_company": "; ".join(g["holding"] for g in chosen),
+        "fdic_certs": ";".join(c for g in chosen for c in g["certs"]),
+        "fdic_total_assets_thousands": sum(g["asset"] for g in chosen) if chosen else "",
+        "hmda_leis": ";".join(sorted(leis)),
+        "match_method": ";".join(methods),
+    }
+
+
 def hmda_index(con: duckdb.DuckDBPyConnection) -> dict[str, set[str]]:
     """Normalized HMDA filer name -> LEIs (2024 and 2025 filers)."""
     rel = parquet_rel(PROCESSED_DIR / "hmda/filers.parquet")
@@ -180,6 +247,7 @@ def build() -> dict[str, object]:
     fdic_names, groups = fdic_index(con)
     hmda_names = hmda_index(con)
     fdic_choices, hmda_choices = list(fdic_names), list(hmda_names)
+    overrides = load_overrides()
 
     rows, review_rows = [], []
     for company, complaints in companies:
@@ -209,21 +277,23 @@ def build() -> dict[str, object]:
                 methods.append(f"{label}:{m.method}")
                 scores.append(m.score)
                 review |= m.needs_review
-        rows.append(
-            {
-                "cfpb_company": company,
-                "complaints_24m": complaints,
-                "fdic_holding_company": group["holding"] if group else "",
-                "fdic_certs": ";".join(group["certs"]) if group else "",
-                "fdic_total_assets_thousands": group["asset"] if group else "",
-                "hmda_leis": ";".join(sorted(leis)),
-                "fdic_matched_name": f.target if f else "",
-                "hmda_matched_name": h.target if h else "",
-                "match_method": ";".join(methods) or "unmatched",
-                "match_score": max(scores) if scores else "",
-                "needs_review": review,
-            }
-        )
+        row = {
+            "cfpb_company": company,
+            "complaints_24m": complaints,
+            "fdic_holding_company": group["holding"] if group else "",
+            "fdic_certs": ";".join(group["certs"]) if group else "",
+            "fdic_total_assets_thousands": group["asset"] if group else "",
+            "hmda_leis": ";".join(sorted(leis)),
+            "fdic_matched_name": f.target if f else "",
+            "hmda_matched_name": h.target if h else "",
+            "match_method": ";".join(methods) or "unmatched",
+            "match_score": max(scores) if scores else "",
+            "needs_review": review,
+        }
+        if company in overrides:
+            row = apply_override(row, overrides[company], groups, hmda_names)
+            review = False
+        rows.append(row)
         if review:
             for label, choices in (("fdic", fdic_choices), ("hmda", hmda_choices)):
                 for target, score, _ in process.extract(
@@ -243,13 +313,14 @@ def build() -> dict[str, object]:
     REFERENCE_DIR.mkdir(parents=True, exist_ok=True)
     _write_csv(REFERENCE_DIR / "company_crosswalk.csv", rows)
     _write_csv(REFERENCE_DIR / "crosswalk_review.csv", review_rows)
-    overrides = REFERENCE_DIR / "crosswalk_overrides.csv"
-    if not overrides.exists():
-        overrides.write_text(
-            "cfpb_company,fdic_holding_company,fdic_certs,hmda_leis,exclude,note\n"
-        )
+    unused = sorted(set(overrides) - {r["cfpb_company"] for r in rows})
+    if unused:
+        log.warning("Overrides not in the current top %d: %s", TOP_N, unused)
 
-    matched = [r for r in rows if r["match_method"] != "unmatched" and not r["needs_review"]]
+    def is_match(r: dict) -> bool:
+        return r["match_method"] not in ("unmatched", "excluded") and not r["needs_review"]
+
+    matched = [r for r in rows if is_match(r)]
     top_total = sum(r["complaints_24m"] for r in rows)
     matched_total = sum(r["complaints_24m"] for r in matched)
     summary = {
@@ -258,6 +329,8 @@ def build() -> dict[str, object]:
         "top_n_complaints": top_total,
         "matched_companies": len(matched),
         "review_companies": sum(1 for r in rows if r["needs_review"]),
+        "excluded_companies": sum(1 for r in rows if r["match_method"] == "excluded"),
+        "override_companies": sum(1 for r in rows if r["cfpb_company"] in overrides),
         "unmatched_companies": sum(1 for r in rows if r["match_method"] == "unmatched"),
         "fdic_matched": sum(1 for r in matched if r["fdic_certs"]),
         "hmda_matched": sum(1 for r in matched if r["hmda_leis"]),

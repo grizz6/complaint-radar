@@ -33,3 +33,4 @@ One line per retrieved file. Machine-readable records are in `data/manifest.json
 | 2026-12-11T03:20:49Z | hmda | data_browser_filers | https://ffiec.cfpb.gov/v2/data-browser-api/view/filers?years=2025 | 435,668 | 6727d9c681dc | 4778 | 4 | 2025 filers |
 | 2026-12-11T03:28:31Z | hmda | data_browser_filers | https://ffiec.cfpb.gov/v2/data-browser-api/view/filers?years=2024 | 449,152 | 315764228d4c | 4926 | 4 | 2024 filers |
 | 2026-12-11T03:28:43Z | hmda | data_browser_filers | https://ffiec.cfpb.gov/v2/data-browser-api/view/filers?years=2025 | 435,668 | 6727d9c681dc | 4778 | 4 | 2025 filers |
+| 2026-12-11T04:06:00Z | census | acs5_api | https://api.census.gov/data/2024/acs/acs5?get=NAME,B01003_001E&for=state:* | 1,687 | f4f180f48f2b | 52 | 3 | ACS 5-year total population (B01003_001E) |
