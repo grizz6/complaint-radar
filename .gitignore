@@ -27,3 +27,6 @@ data/inbox/**/*
 
 # Infra build output (Phase 1)
 infra/cdk.out/
+
+# CSV files are never uploaded (they can be very large)
+*.csv
