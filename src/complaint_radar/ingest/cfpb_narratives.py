@@ -87,7 +87,7 @@ def build_unified(files: list[tuple[int, Path, str]]) -> tuple[int, int, list[tu
         reader = (
             f"read_json('{literal}', format='auto', records=true)"
             if kind == "json"
-            else f"read_csv('{literal}', all_varchar=true, header=true)"
+            else f"read_csv('{literal}', all_varchar=true, header=true, parallel=false)"
         )
         cols = [r[0] for r in con.execute(f"DESCRIBE SELECT * FROM {reader}").fetchall()]
         select = ", ".join(
