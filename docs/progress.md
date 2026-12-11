@@ -27,3 +27,9 @@
 - **Census (2026-12-11):** with Griz's free API key in `.env`, the ACS 5-year API (vintage 2024, table
   B01003) returned 52 rows (50 states, DC, Puerto Rico), total 338,156,808. All 27 validation checks now pass.
   99.61% of complaints carry a state code that joins to this table.
+
+## Phase 1
+
+- **Prep (2026-12-11):** AWS setup guide written in `docs/aws_setup.md` (root account security, CLI install,
+  two IAM users, region and Athena cap). Prices verified from the official AWS price list; expected cost is
+  well under $1 a month. Waiting on Griz for the account steps before any AWS work.
