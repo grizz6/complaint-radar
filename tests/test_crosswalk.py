@@ -65,3 +65,61 @@ def test_very_short_exact_match_goes_to_review() -> None:
 def test_ties_prefer_same_first_word() -> None:
     match = best_match("TD BANK US", ["US BANK", "TD BANK"])
     assert match is not None and match.target == "TD BANK"
+
+
+def test_assn_abbreviation_expands() -> None:
+    assert normalize("UNITED SERVICES AUTOMOBILE ASSN") == normalize(
+        "UNITED SERVICES AUTOMOBILE ASSOCIATION"
+    )
+
+
+def test_overrides_file_is_valid() -> None:
+    from complaint_radar.entity.crosswalk import load_overrides
+
+    overrides = load_overrides()
+    assert overrides["U.S. BANCORP"]["fdic_certs"] == ["6548"]
+    assert overrides["CBC Companies, Inc."]["action"] == "exclude"
+    assert all(len(lei) == 20 for o in overrides.values() for lei in o["hmda_leis"])
+
+
+GROUPS = {
+    "HC1": {
+        "holding": "U S BCORP",
+        "certs": ["6548"],
+        "banks": ["U.S. Bank"],
+        "asset": 10,
+        "dep": 5,
+    }
+}
+HMDA = {"US BANK": {"6BYL5QZYBDK8S7L73M02"}}
+ROW = {
+    "cfpb_company": "U.S. BANCORP",
+    "complaints_24m": 3,
+    "match_method": "x",
+    "needs_review": True,
+}
+
+
+def test_apply_override_match_rolls_up_and_clears_review() -> None:
+    from complaint_radar.entity.crosswalk import apply_override
+
+    row = apply_override(
+        ROW, {"action": "match", "fdic_certs": ["6548"], "hmda_leis": []}, GROUPS, HMDA
+    )
+    assert row["fdic_holding_company"] == "U S BCORP"
+    assert row["hmda_leis"] == "6BYL5QZYBDK8S7L73M02"  # found through the bank name
+    assert row["match_method"] == "fdic:override;hmda:override"
+    assert row["needs_review"] is False
+
+
+def test_apply_override_exclude_and_unknown_ids() -> None:
+    import pytest
+
+    from complaint_radar.entity.crosswalk import apply_override
+
+    row = apply_override(ROW, {"action": "exclude"}, GROUPS, HMDA)
+    assert row["match_method"] == "excluded" and row["fdic_certs"] == ""
+    with pytest.raises(ValueError, match="unknown IDs"):
+        apply_override(
+            ROW, {"action": "match", "fdic_certs": ["999"], "hmda_leis": []}, GROUPS, HMDA
+        )
