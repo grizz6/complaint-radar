@@ -59,7 +59,7 @@ def datasets() -> list[Dataset]:
                 "tags",
             ],
             ["complaint_id"],
-            "cfpb_complaints_sample.csv",
+            "cfpb_complaints_sample.parquet",
         ),
         Dataset(
             "cfpb_narratives",
@@ -69,7 +69,7 @@ def datasets() -> list[Dataset]:
             ["date_received"],
             ["product", "company", "export_file"],
             ["complaint_id"],
-            "cfpb_narratives_sample.csv",
+            "cfpb_narratives_sample.parquet",
             ["consumer_complaint_narrative"],
         ),
         Dataset(
@@ -80,7 +80,7 @@ def datasets() -> list[Dataset]:
             ["REPDTE"],
             ["NAMEHCR", "STNAME", "BKCLASS"],
             ["CERT"],
-            "fdic_institutions_sample.csv",
+            "fdic_institutions_sample.parquet",
         ),
         Dataset(
             "fdic",
@@ -99,7 +99,7 @@ def datasets() -> list[Dataset]:
             [],
             ["year"],
             ["lei", "year"],
-            "hmda_filers_sample.csv",
+            "hmda_filers_sample.parquet",
         ),
         Dataset(
             "hmda",
@@ -109,7 +109,7 @@ def datasets() -> list[Dataset]:
             [],
             ["year"],
             ["lei", "year"],
-            "hmda_lender_volumes_sample.csv",
+            "hmda_lender_volumes_sample.parquet",
         ),
         Dataset(
             "census",
@@ -119,7 +119,7 @@ def datasets() -> list[Dataset]:
             [],
             [],
             ["state_fips"],
-            "census_state_population_sample.csv",
+            "census_state_population_sample.parquet",
         ),
     ]
 
@@ -208,7 +208,7 @@ def write_sample(ds: Dataset, con: duckdb.DuckDBPyConnection) -> None:
         f"""
         COPY (SELECT {", ".join(exprs)} FROM (SELECT * FROM {rel} {where})
               USING SAMPLE reservoir({SAMPLE_ROWS} ROWS) REPEATABLE (42))
-        TO '{out}' (HEADER, DELIMITER ',')
+        TO '{out}' (FORMAT parquet, COMPRESSION zstd)
         """
     )
     log.info("Wrote sample %s", out.name)
