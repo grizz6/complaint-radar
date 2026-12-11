@@ -1,2 +1,199 @@
-# Source registry. Filled in during Phase 0, Step 0.4.
-sources: []
+# Complaint Radar source registry.
+# Ingestion code reads every URL from this file. Each method lists what was verified live and when.
+# Verified 2026-12-10 unless noted.
+
+user_agent: "complaint-radar/0.1 (portfolio data project; https://github.com/grizz6/complaint-radar)"
+min_request_interval_seconds: 1.0
+
+sources:
+  - id: cfpb_complaints
+    label: "A: CFPB Consumer Complaint Database"
+    description: >-
+      One row per consumer complaint: date received, product, sub-product, issue, sub-issue, company,
+      state, ZIP, submission channel, company response, timely flag, tags and complaint ID.
+    landing_page: https://www.consumerfinance.gov/data-research/consumer-complaints/
+    docs:
+      - https://cfpb.github.io/api/ccdb/
+      - https://cfpb.github.io/ccdb5-api
+    refresh_cadence: daily
+    methods:
+      - name: bulk_csv_zip
+        kind: landing_page_link
+        page_url: https://www.consumerfinance.gov/data-research/consumer-complaints/
+        link_text: "Download all complaint data (CSV ZIP)"
+        expected_url: https://files.consumerfinance.gov/ccdb/complaints.csv.zip
+        format: zip containing one CSV
+        notes: "Live 2026-12-10: link found on landing page, matches expected_url, 377,239,768 bytes, Accept-Ranges bytes."
+      - name: search_api_by_month
+        kind: api
+        url: https://www.consumerfinance.gov/data-research/consumer-complaints/search/api/v1/
+        params:
+          date_received_min: "{start}"
+          date_received_max: "{end}"
+          format: csv
+          no_aggs: "true"
+        format: json or csv
+        notes: "Live 2026-12-10: JSON response; hits.total.value gives the count for a date window. Used for row-count validation and as the Phase 1 incremental method."
+      - name: discovery
+        kind: manual_search
+        where:
+          - https://cfpb.github.io/api/ccdb/
+          - https://github.com/cfpb
+      - name: manual_download
+        kind: manual
+        inbox: data/inbox/cfpb_complaints/
+    outputs:
+      raw: data/raw/cfpb_complaints/complaints.csv.zip
+      interim: data/interim/cfpb_complaints/
+      processed: data/processed/cfpb_complaints/
+    validation:
+      - complaint_id_unique
+      - earliest_date_december_2011
+      - latest_date_within_7_days
+      - row_count_within_1pct_of_api
+      - null_rates_product_issue_company_state
+      - timely_values_yes_no
+    caveats:
+      - "Complaints referred to other regulators (for example, about depository institutions under $10 billion in assets) are not published, so size comparisons should focus on large institutions."
+      - "Narratives stopped being published on August 14, 2026; the narrative column is empty for newer complaints."
+      - "Product and issue categories changed over time, including a 2026 update. Keep original values; add a mapped category later."
+      - "The CFPB advises considering population when comparing states."
+
+  - id: cfpb_narratives
+    label: "B: CFPB complaint narratives archive"
+    description: >-
+      Previously published complaint narratives for complaints received December 1, 2011 through
+      August 14, 2026, published as fixed ZIP exports.
+    landing_page: https://www.consumerfinance.gov/foia-requests/foia-electronic-reading-room/cfpb-consumer-complaint-database-narratives-archive/
+    refresh_cadence: none (fixed archive)
+    methods:
+      - name: archive_page_links
+        kind: landing_page_links
+        page_url: https://www.consumerfinance.gov/foia-requests/foia-electronic-reading-room/cfpb-consumer-complaint-database-narratives-archive/
+        link_pattern: "\\.zip$"
+        expected_link_count: 21
+        format: zip (inner format detected at runtime)
+        notes: "Live 2026-12-10: 21 ZIP links on files.consumerfinance.gov/f/documents/, 1,429,655,864 bytes in total, largest 164,598,156 bytes."
+      - name: manual_download
+        kind: manual
+        inbox: data/inbox/narratives/
+    outputs:
+      raw: data/raw/cfpb_narratives/
+      interim: data/interim/cfpb_narratives/
+      processed: data/processed/cfpb_narratives/
+    validation:
+      - zip_count
+      - every_zip_opens
+      - date_range_2011_12_01_to_2026_08_14
+      - narrative_non_empty
+      - complaint_id_match_rate_to_source_a
+
+  - id: hmda
+    label: "C: HMDA lender volumes"
+    description: >-
+      Per lender (LEI) and year: name, application count, originated loan count (action taken 1) and
+      originated loan amount, for 2024 and 2025.
+    landing_page: https://ffiec.cfpb.gov/data-browser/
+    docs:
+      - https://ffiec.cfpb.gov/documentation/api/data-browser/
+      - https://ffiec.cfpb.gov/documentation/api/institutions-api
+    refresh_cadence: yearly
+    years: [2024, 2025]
+    methods:
+      - name: data_browser_filers
+        kind: api
+        url: https://ffiec.cfpb.gov/v2/data-browser-api/view/filers
+        params: {years: "{year}"}
+        format: json ({institutions:[{lei,name,count,period}]})
+        notes: "Live 2026-12-10: 4,778 filers for 2025 and 4,926 for 2024. count equals the lender's total LAR records (all action codes)."
+      - name: data_browser_lei_aggregations
+        kind: api
+        url: https://ffiec.cfpb.gov/v2/data-browser-api/view/aggregations
+        params: {years: "{year}", leis: "{lei}", actions_taken: "1,2,3,4,5,6,7,8"}
+        format: json ({aggregations:[{actions_taken,count,sum}]})
+        notes: "Live 2026-12-10: one request per LEI and year; several LEIs in one request are summed together. The /view/nationwide/aggregations endpoint ignores the leis filter and returns national totals."
+      - name: institutions_api_filers
+        kind: api
+        url: https://ffiec.cfpb.gov/v2/reporting/filers/{year}
+        format: json ({institutions:[{lei,name,period}]})
+        notes: "Live 2026-12-10: 4,793 filers for 2025 (names and LEIs only)."
+      - name: national_snapshot
+        kind: manual_approval_required
+        url: https://ffiec.cfpb.gov/data-publication/
+        notes: "Very large loan-level file. Ask before downloading."
+    outputs:
+      raw: data/raw/hmda/
+      processed: data/processed/hmda/
+    validation:
+      - filer_count_near_published
+      - lei_length_20
+      - originations_not_above_applications
+      - totals_plausible
+    caveats:
+      - "Applications are defined here as all LAR records except purchased loans (action taken 6)."
+
+  - id: fdic
+    label: "D: FDIC BankFind"
+    description: >-
+      Active FDIC-insured institutions (CERT, name, holding company, total assets, total deposits) and
+      quarterly financials for the latest 8 quarters. Dollar amounts are in thousands.
+    landing_page: https://banks.data.fdic.gov/bankfind-suite/
+    docs:
+      - https://api.fdic.gov/banks/docs/
+      - https://api.fdic.gov/banks/docs/swagger.yaml
+    refresh_cadence: quarterly
+    methods:
+      - name: institutions_api
+        kind: api
+        url: https://api.fdic.gov/banks/institutions
+        params:
+          filters: "ACTIVE:1"
+          fields: "CERT,NAME,NAMEHCR,RSSDHCR,RSSDID,CITY,STNAME,ASSET,DEP,REPDTE,BKCLASS,ACTIVE"
+          limit: 10000
+          offset: "{offset}"
+          format: json
+        notes: "Live 2026-12-10: no key needed; meta.total = 4,197 active institutions; REPDTE formatted MM/DD/YYYY."
+      - name: financials_api
+        kind: api
+        url: https://api.fdic.gov/banks/financials
+        params:
+          filters: "REPDTE:[{start} TO {end}]"
+          fields: "CERT,REPDTE,ASSET,DEP"
+          limit: 10000
+          offset: "{offset}"
+          format: json
+        notes: "Live 2026-12-10: REPDTE formatted YYYYMMDD; latest quarter 20260930."
+      - name: discovery
+        kind: manual_search
+        where: [https://api.fdic.gov/banks/docs/]
+    outputs:
+      raw: data/raw/fdic/
+      processed: data/processed/fdic/
+    validation:
+      - active_count_plausible
+      - latest_report_date
+      - assets_deposits_non_negative
+
+  - id: census
+    label: "E: Census state population"
+    description: Total resident population by state, for per-capita complaint rates.
+    landing_page: https://www.census.gov/programs-surveys/popest.html
+    refresh_cadence: yearly
+    methods:
+      - name: acs5_api
+        kind: api
+        url: https://api.census.gov/data/2024/acs/acs5
+        params: {get: "NAME,B01003_001E", for: "state:*", key: "{CENSUS_API_KEY}"}
+        requires_key: true
+        notes: "Live 2026-12-10: requests without a key redirect to https://api.census.gov/data/missing_key.html, so a free key is now required. Latest ACS 5-year vintage listed is 2024. Skipped unless CENSUS_API_KEY is set in .env."
+      - name: popest_state_csv
+        kind: file
+        url: https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/state/totals/NST-EST2025-alldata.csv
+        format: csv
+        notes: "Live 2026-12-10: Vintage 2025 state population estimates, last modified 2026-12-06."
+    outputs:
+      raw: data/raw/census/
+      processed: data/processed/census/
+    validation:
+      - all_states_dc_present
+      - no_nulls

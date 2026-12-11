@@ -57,7 +57,7 @@ def append_record(
     manifest_path.write_text(json.dumps(records, indent=2) + "\n")
 
     def cell(value: object) -> str:
-        return "" if value is None else str(value).replace("|", "/")
+        return "" if value is None else " ".join(str(value).replace("|", "/").split())
 
     row = (
         f"| {record.retrieved_at} | {record.source_id} | {record.method} | {cell(record.url)} "

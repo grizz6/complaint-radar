@@ -17,7 +17,8 @@ dist/
 data/raw/*
 data/interim/*
 data/processed/*
-data/inbox/**/*
+data/inbox/*/*
+!data/inbox/*/.gitkeep
 !data/**/.gitkeep
 
 # OS and editors
@@ -30,3 +31,4 @@ infra/cdk.out/
 
 # CSV files are never uploaded (they can be very large)
 *.csv
+logs/

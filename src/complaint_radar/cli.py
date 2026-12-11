@@ -47,8 +47,18 @@ AllOpt = Annotated[bool, typer.Option("--all", help="Run every source in order")
 @app.command()
 def fetch(source: SourceOpt = None, all_sources: AllOpt = False) -> None:
     """Download a source with the fallback loop and record provenance."""
+    from complaint_radar.ingest.common import SourceBlockedError
+
+    blocked = []
     for name in _selected(source, all_sources):
-        importlib.import_module(SOURCES[name]).fetch()
+        try:
+            importlib.import_module(SOURCES[name]).fetch()
+        except SourceBlockedError as exc:
+            log.error("%s", exc)
+            blocked.append(name)
+    if blocked:
+        log.error("Blocked sources: %s (see docs/data_access_log.md)", ", ".join(blocked))
+        raise typer.Exit(code=1)
 
 
 @app.command()

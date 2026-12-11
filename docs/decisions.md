@@ -6,3 +6,14 @@
 | 2026-12-10 | Defer AWS CLI, AWS CDK and DuckDB CLI installs to Phase 1 | Phase 0 needs only the Python `duckdb` package |
 | 2026-12-10 | Use `httpx` with `tenacity` for HTTP | Streaming, timeouts and Range requests built in; tenacity gives explicit backoff rules |
 | 2026-12-10 | Keep `data/manifest.json` under version control | It is small provenance metadata, not data |
+| 2026-12-10 | Convert the complaints CSV to Parquet partitioned by year and month, then delete the 6.0 GB CSV | Parquet holds every row (149.5 MB); the raw ZIP is kept, so the CSV can be rebuilt |
+| 2026-12-10 | Read every CSV column as text, then cast dates and complaint ID explicitly | Keeps ZIP codes like 07001 intact and avoids type guessing |
+| 2026-12-10 | Downloads are skipped when the server's ETag and size and the local SHA256 all match a sidecar `.meta.json` | Idempotent reruns without re-downloading 377 MB |
+| 2026-12-10 | A 200 response with an HTML body counts as a failed download | www2.census.gov returns a "Request Rejected" page with status 200 |
+| 2026-12-10 | Census: do not work around the www2.census.gov firewall | Bypassing bot protection is not acceptable; use a free API key or a manual download instead |
+| 2026-12-10 | HMDA applications = all LAR records except purchased loans (action 6); originations = action 1 | Purchased loans are not applications to the lender |
+| 2026-12-10 | HMDA per-lender aggregations for the top 300 filers by record count each year, plus every crosswalk LEI | One API call per LEI-year; all ~9,700 would take hours at 1 request per second |
+| 2026-12-10 | Narratives: one Parquet file, de-duplicated on complaint ID keeping the latest export | No duplicates were found across the 21 exports |
+| 2026-12-10 | Crosswalk fuzzy matches auto-accept only with token set ratio >= 92, the same first word, and token sort ratio >= 70; ties broken by first word then token sort ratio | Token set ratio alone scored 100 for unrelated names sharing one generic word |
+| 2026-12-10 | Crosswalk normalization also strips BCORP, BANCORPORATION, BANCSHARES, COMPANY, LTD, LP and expands FINL | FDIC holding company names abbreviate these |
+| 2026-12-10 | No CSV files in the repository (Griz's rule, relayed 2026-12-10): state codes live in `complaint_radar/reference.py`; samples and crosswalk CSVs stay local | Tests that need samples skip when the files are absent, as in CI |
