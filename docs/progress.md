@@ -12,9 +12,9 @@
 - **Step 0.4 (2026-12-10):** `sources.yaml` written with every endpoint verified live, including two
   differences from the docs (Census API now needs a key; HMDA nationwide aggregations ignore the LEI filter).
 - **Step 0.5 (2026-12-10):** Acquired A (19,778,669 complaints), D (4,197 active banks, 35,404 quarterly
-  rows), C (4,778 and 4,926 filers; volumes for 312 lenders per year, 335 distinct LEIs), B (21 ZIPs, 17,533,918 rows). E is BLOCKED:
+  rows), C (4,778 and 4,926 filers; volumes for 312 lenders per year, 335 distinct LEIs), B (21 ZIPs, 17,533,918 rows). E was first BLOCKED:
   the Census API needs a key and www2.census.gov rejects automated downloads.
-- **Step 0.6 (2026-12-10):** 25 of 26 validation checks pass (the failure is Census, which has no data yet).
+- **Step 0.6 (2026-12-10):** 25 of 26 validation checks passed (the failure was Census, which had no data yet).
   Profile written to `docs/data_profile.md`; 500-row Parquet samples saved in `data/samples/`.
 - **Step 0.7 (2026-12-10):** Crosswalk built for the top 100 companies over 24 months: 24 matched, 29 need
   review, 47 unmatched. Matched companies cover 3.5% of all complaints in the window and 27.9% once the
@@ -24,3 +24,6 @@
   Bread Financial, Ocwen) and 22 companies marked as not banks or HMDA lenders. Result: 30 matched, 22
   excluded, 2 left for review (T.S. Holdings, HW Holding), 46 unmatched. Matched companies cover 4.0% of all
   complaints in the 24-month window and 31.5% once the three credit bureaus are excluded.
+- **Census (2026-12-11):** with Griz's free API key in `.env`, the ACS 5-year API (vintage 2024, table
+  B01003) returned 52 rows (50 states, DC, Puerto Rico), total 338,156,808. All 27 validation checks now pass.
+  99.61% of complaints carry a state code that joins to this table.

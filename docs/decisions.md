@@ -23,3 +23,5 @@
 | 2026-12-11 | Manual crosswalk decisions live in `src/complaint_radar/entity/crosswalk_overrides.yaml` and override automatic matches; every named charter and LEI must exist in the downloaded data | Reviewable in git without CSV files; typos fail loudly instead of silently |
 | 2026-12-11 | Excluded companies (not FDIC-insured banks or HMDA lenders) are left out of size comparisons | A bank-size denominator would be meaningless for debt collectors and fintechs |
 | 2026-12-11 | Crosswalk normalization expands ASSN to ASSOCIATION | FDIC lists USAA's holding company as UNITED SERVICES AUTOMOBILE ASSN |
+| 2026-12-11 | State population from the ACS 5-year API (vintage 2024, B01003_001E) | The method named in the kickoff; official Census source with Puerto Rico included |
+| 2026-12-11 | HTTP request logging is silenced and Census errors are redacted | Census API URLs contain the key; it must never reach logs or the access log |

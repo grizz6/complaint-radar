@@ -10,8 +10,8 @@ compared fairly.
 
 ## Status
 
-Phase 0 (environment, data acquisition, validation and profiling) is complete except for Census
-population, which needs a free API key. See [docs/progress.md](docs/progress.md),
+Phase 0 (environment, data acquisition, validation and profiling) is complete: five sources
+acquired and all 27 validation checks passing. See [docs/progress.md](docs/progress.md),
 [docs/data_profile.md](docs/data_profile.md) and [docs/architecture.md](docs/architecture.md).
 
 ## Data sources
