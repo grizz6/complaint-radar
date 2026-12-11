@@ -61,7 +61,7 @@ committed.
 | Decision | Recommendation | Why |
 |---|---|---|
 | Region | `us-east-1` (Northern Virginia) | Usually among the cheapest regions, has every service we need, and AWS billing metrics are published there |
-| Athena per-query scan cap | 250 MB | The full complaints table is about 150 MB, so one full scan fits with room to grow; at $5 per TB the cap limits any single query to about $0.00125 |
+| Athena per-query scan cap | 1 GB (Griz, 2026-12-11) | Room for growth and for wider tables; at $5 per TB scanned, one query costs at most half a cent. The full complaints table is about 150 MB, so typical queries stay far below the cap |
 
 ## Expected monthly cost
 
@@ -75,7 +75,7 @@ Usage numbers are estimates for one daily run and are listed so they can be chec
 | Lambda (ARM) | $0.0000133334 per GB-second, $0.20 per million requests | 30 runs of about 2 minutes at 1 GB | about $0.05 |
 | EventBridge Scheduler | first 14 million scheduled invocations free | 30 a month | $0 |
 | Glue Data Catalog | free tier, then $1 per 100,000 objects | a few hundred tables and partitions | $0 |
-| Athena | $5.00 per TB scanned | capped at 250 MB per query | at most about $0.25 for 200 queries |
+| Athena | $5.00 per TB scanned | 200 queries of about 150 MB each; capped at 1 GB per query | about $0.15 (at most $1.00 if every query hit the cap) |
 | SNS email alerts | first 1,000 email notifications free | a few | $0 |
 | CloudWatch alarm | $0.10 per alarm-month | 1 failure alarm | $0.10 (may be covered by the free tier) |
 | AWS Budgets | not in the price list; pricing page could not be read automatically | 2 budgets | to be confirmed before deploying |

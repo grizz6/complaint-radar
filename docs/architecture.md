@@ -46,4 +46,4 @@ the hour.
 
 - Region (default proposal: `us-east-1`).
 - Whether the Lambda should also refresh FDIC quarterly data, or leave that as a local monthly job.
-- Athena per-query scan cap (recommendation: 250 MB; see `docs/aws_setup.md`).
+- Athena per-query scan cap: 1 GB, decided by Griz on 2026-12-11 (see `docs/aws_setup.md`).

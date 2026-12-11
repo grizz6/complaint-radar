@@ -25,3 +25,4 @@
 | 2026-12-11 | Crosswalk normalization expands ASSN to ASSOCIATION | FDIC lists USAA's holding company as UNITED SERVICES AUTOMOBILE ASSN |
 | 2026-12-11 | State population from the ACS 5-year API (vintage 2024, B01003_001E) | The method named in the kickoff; official Census source with Puerto Rico included |
 | 2026-12-11 | HTTP request logging is silenced and Census errors are redacted | Census API URLs contain the key; it must never reach logs or the access log |
+| 2026-12-11 | Athena per-query scan cap of 1 GB | Griz's choice; at $5 per TB a capped query costs at most half a cent |
