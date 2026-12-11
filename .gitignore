@@ -1,34 +1,26 @@
-# Python
-__pycache__/
-*.py[cod]
+# This file lists what git must never upload to GitHub.
+
+# Your secret keys (Census API key, later AWS settings). Stays on your laptop only.
+.env
+
+# Downloaded and generated data. Too large to upload and rebuildable with
+# `uv run complaint-radar fetch --all`. Only the small Parquet samples and the
+# provenance record (manifest.json) are uploaded.
+data/*
+!data/samples/
+!data/manifest.json
+
+# CSV files are never uploaded (Griz's rule).
+*.csv
+
+# Python's local environment and tool caches.
 .venv/
+__pycache__/
 .pytest_cache/
 .ruff_cache/
-*.egg-info/
-build/
-dist/
 
-# Secrets
-.env
-.env.*
-!.env.example
-
-# Data: raw, interim and processed files are never committed
-data/raw/*
-data/interim/*
-data/processed/*
-data/inbox/*/*
-!data/inbox/*/.gitkeep
-!data/**/.gitkeep
-
-# OS and editors
+# Run logs and Mac or editor clutter.
+logs/
 .DS_Store
 .idea/
 .vscode/
-
-# Infra build output (Phase 1)
-infra/cdk.out/
-
-# CSV files are never uploaded (they can be very large)
-*.csv
-logs/
