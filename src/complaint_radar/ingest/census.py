@@ -2,17 +2,20 @@
 
 Method order: (1) the ACS 5-year API, which now requires a free key in .env; (2) the Vintage
 population estimates CSV from www2.census.gov, which currently rejects automated requests;
-(3) a copy of that CSV placed by hand in data/inbox/census/.
+(3) the same Census Bureau estimates republished by FRED (St. Louis Fed), no key needed;
+(4) a copy of the Census CSV placed by hand in data/inbox/census/.
 """
 
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import logging
 from pathlib import Path
 
 import duckdb
+import httpx
 import polars as pl
 
 from complaint_radar.config import (
@@ -30,6 +33,7 @@ from complaint_radar.ingest.common import (
     run_methods,
 )
 from complaint_radar.manifest import ProvenanceRecord, schema_fingerprint
+from complaint_radar.reference import STATE_CODES
 
 log = logging.getLogger(__name__)
 
@@ -134,6 +138,73 @@ def popest_method(client: PoliteClient) -> list[ProvenanceRecord]:
     return [_popest_record(dest, result.final_url, "popest_state_csv", result.sha256)]
 
 
+def parse_fred_series(text: str, series_id: str) -> list[tuple[int, int]]:
+    """FRED CSV (observation_date, value in thousands) -> [(year, persons)], skipping blanks."""
+    df = pl.read_csv(io.StringIO(text), infer_schema_length=0)
+    if df.columns != ["observation_date", series_id]:
+        raise ValueError(f"Unexpected FRED columns for {series_id}: {df.columns}")
+    out = []
+    for day, value in df.iter_rows():
+        if value in (None, "", "."):
+            continue
+        out.append((int(day[:4]), round(float(value) * 1000)))
+    return out
+
+
+def fred_method(client: PoliteClient) -> list[ProvenanceRecord]:
+    method = _method("fred_state_population")
+    raw: dict[str, str] = {}
+    rows: list[dict[str, object]] = []
+    missing: list[str] = []
+    for postal, (fips, name) in STATE_CODES.items():
+        series_id = f"{postal}POP"
+        try:
+            response = client.get(method["url"], params={"id": series_id})
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code == 404:
+                missing.append(series_id)
+                continue
+            raise
+        raw[series_id] = response.text
+        for year, persons in parse_fred_series(response.text, series_id):
+            rows.append(
+                {"state_fips": fips, "state_name": name, "year": year, "population": persons}
+            )
+    df = pl.DataFrame(rows)
+    latest = df.group_by("state_fips").agg(pl.col("year").max())["year"].min()
+    states = (
+        df.filter(pl.col("year") == latest)
+        .rename({"year": "population_year"})
+        .select("state_fips", "state_name", "population", "population_year")
+        .sort("state_fips")
+    )
+    RAW.mkdir(parents=True, exist_ok=True)
+    PROCESSED.mkdir(parents=True, exist_ok=True)
+    raw_path = RAW / "fred_state_population.json"
+    raw_path.write_text(json.dumps(raw, indent=1, sort_keys=True))
+    states.write_parquet(OUTPUT)
+    df.write_parquet(PROCESSED / "state_population_history.parquet")
+    data = raw_path.read_bytes()
+    log.info("FRED: %d series, latest common year %d, missing %s", len(raw), latest, missing)
+    return [
+        ProvenanceRecord(
+            source_id=SOURCE_ID,
+            method="fred_state_population",
+            url=method["url"] + "?id={postal}POP",
+            path=str(raw_path.relative_to(REPO_ROOT)),
+            bytes=len(data),
+            sha256=hashlib.sha256(data).hexdigest(),
+            row_count=states.height,
+            column_count=states.width,
+            schema_fingerprint=schema_fingerprint([(c, str(t)) for c, t in states.schema.items()]),
+            notes=(
+                f"{len(raw)} FRED series (source: U.S. Census Bureau), population year {latest}; "
+                f"not available: {', '.join(missing) or 'none'}"
+            ),
+        )
+    ]
+
+
 def inbox_method() -> list[ProvenanceRecord]:
     url = _method("popest_state_csv")["url"]
     name = url.rsplit("/", 1)[-1]
@@ -156,6 +227,7 @@ def fetch() -> list[ProvenanceRecord]:
             [
                 ("acs5_api", lambda: acs5_method(client)),
                 ("popest_state_csv", lambda: popest_method(client)),
+                ("fred_state_population", lambda: fred_method(client)),
                 ("manual_inbox", inbox_method),
             ],
         )
