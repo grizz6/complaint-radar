@@ -59,7 +59,7 @@ def run_methods(source_id: str, methods: list[tuple[str, Method]]) -> list[Prove
                 append_record(record)
             log.info("%s: OK via %s (%d file(s))", source_id, name, len(records))
             return records
-    note = "; ".join(errors)[:1500]
+    note = " ".join("; ".join(errors).split())[:1500]  # one line, so the table stays valid
     with ACCESS_LOG_PATH.open("a") as fh:
         fh.write(f"| {utc_now()} | {source_id} | BLOCKED | | | | | | {note} |\n")
     raise SourceBlockedError(f"{source_id} is BLOCKED: {note}")
