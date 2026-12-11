@@ -14,7 +14,7 @@ Stop and ask, with a short explanation and the exact command, before you:
 - download more than 5 GB in total, or any single file over 2 GB;
 - create, change or delete anything in AWS (`cdk deploy`, `aws s3 mb`, IAM changes, anything billable);
 - install or add any MCP server;
-- create the GitHub repository, push to GitHub, or change repository visibility;
+- create a GitHub repository or change repository visibility;
 - delete files outside the `data/` folder;
 - make any architectural decision not already described in `KICKOFF.md`.
 
@@ -39,7 +39,9 @@ ahead; say what you did afterwards.
 3. **Repository:** `grizz6/complaint-radar`, public, not a fork, created only with Griz's approval.
 4. **Default branch:** work on feature branches, open a PR, merge with "Create a merge commit" (not squash),
    delete merged branches. Never leave finished work on an unmerged branch.
-5. **Honest history:** small logical commits, no empty commits, no backdating, never rewrite or force-push
+5. **Push every commit (Griz, 2026-12-11):** after each commit on a feature branch, push it right away.
+   Never push directly to `main`; it changes only through merged pull requests.
+6. **Honest history:** small logical commits, no empty commits, no backdating, never rewrite or force-push
    `main`.
 
 AI credit is welcome: keep Claude Code's default `Co-Authored-By` trailer and its PR description line. Other
@@ -49,8 +51,11 @@ co-authors, never the author. No session links.
 Other git rules:
 - Imperative, descriptive commit messages ("Add CFPB bulk download with checksum verification").
 - Branch names: `feature/...`, `fix/...`, `docs/...`.
-- Never commit raw or processed data, credentials, `.env`, or any file over 5 MB. Samples under 1,000 rows
-  in `data/samples/` and reference CSVs in `data/reference/` are fine.
+- **No CSV files in the repository, ever (Griz, 2026-12-10).** Test samples are small Parquet files (under
+  1,000 rows) in `data/samples/`; small fixed reference tables live in code (`complaint_radar/reference.py`).
+- Never commit raw or processed data, credentials, `.env`, or any file over 5 MB.
+- **No unused files (Griz, 2026-12-11):** no templates such as `.env.example`, no `.gitkeep` placeholders, no
+  empty folders for later phases. Add a file or folder only when code or CI uses it.
 
 ## 4. Writing
 
@@ -72,8 +77,8 @@ Other git rules:
 
 - Never ask for secret keys in chat. AWS credentials are set by Griz with
   `aws configure --profile complaint-radar`.
-- No secrets in code, `sources.yaml`, `.mcp.json` or any committed file. Use `.env` (gitignored); keep
-  `.env.example` current.
+- No secrets in code, `sources.yaml`, `.mcp.json` or any committed file. Secrets go in `.env` at the project
+  root, which `.gitignore` keeps off GitHub. Griz types keys into it herself.
 - Named AWS profile `complaint-radar`, never the root user.
 - No browser agent ever logs in to the AWS console.
 
@@ -83,5 +88,6 @@ Other git rules:
 - All source URLs live in `sources.yaml`; ingestion code reads them from there.
 - Be polite to government servers: about 1 request per second, descriptive User-Agent, retries with backoff,
   idempotent downloads (skip when the checksum matches).
-- Every parser and validator has a pytest using files in `data/samples/`. Unit tests never hit the network.
+- Every parser and validator has a pytest using the Parquet samples in `data/samples/`. Unit tests never
+  hit the network.
 - CI runs `ruff check`, `ruff format --check` and `pytest`.
