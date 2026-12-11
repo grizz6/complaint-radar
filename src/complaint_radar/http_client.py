@@ -28,6 +28,10 @@ BACKOFF_SECONDS = (2, 4, 8)
 CHUNK_SIZE = 1024 * 1024
 
 
+class UnexpectedContentError(Exception):
+    """The server answered 200 but with an HTML page instead of the expected file."""
+
+
 class RetryableHTTPError(Exception):
     """A response that should be retried (429 or 5xx)."""
 
@@ -170,6 +174,7 @@ class PoliteClient:
         dest: Path,
         expected_sha256: str | None = None,
         progress: Callable[[int, int | None], None] | None = None,
+        allow_html: bool = False,
     ) -> DownloadResult:
         """Stream url to dest, resuming a partial file with HTTP Range when possible.
 
@@ -192,6 +197,10 @@ class PoliteClient:
                 if response.status_code == 416:
                     return str(response.url)  # partial file is already complete
                 response.raise_for_status()
+                content_type = response.headers.get("Content-Type", "")
+                if not allow_html and content_type.startswith("text/html"):
+                    body = response.read()[:500].decode("utf-8", "replace")
+                    raise UnexpectedContentError(f"Got HTML instead of a file from {url}: {body}")
                 if offset and response.status_code != 206:
                     log.info("Server ignored Range; restarting %s from zero", dest.name)
                     offset = 0

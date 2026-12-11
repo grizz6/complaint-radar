@@ -30,3 +30,4 @@ infra/cdk.out/
 
 # CSV files are never uploaded (they can be very large)
 *.csv
+logs/
