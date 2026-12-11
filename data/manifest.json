@@ -362,5 +362,18 @@
     "schema_fingerprint": "14c3fade942d1cb1",
     "notes": "2025 filers",
     "retrieved_at": "2026-12-11T03:28:43Z"
+  },
+  {
+    "source_id": "census",
+    "method": "acs5_api",
+    "url": "https://api.census.gov/data/2024/acs/acs5?get=NAME,B01003_001E&for=state:*",
+    "path": "data/raw/census/acs5_state_population.json",
+    "bytes": 1687,
+    "sha256": "f4f180f48f2bd7bed40b30adfb85983a45470e14714880bcf1485eb6ccc95257",
+    "row_count": 52,
+    "column_count": 3,
+    "schema_fingerprint": "e78a684e11144dac",
+    "notes": "ACS 5-year total population (B01003_001E)",
+    "retrieved_at": "2026-12-11T04:06:00Z"
   }
 ]
