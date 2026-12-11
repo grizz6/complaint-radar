@@ -75,3 +75,10 @@ def test_hmda_checks_on_sample(samples) -> None:
     results = by_name(check_hmda(filers, volumes, year=2025, published_range=None))
     assert results["lei_length_20"].passed
     assert results["originations_not_above_applications"].passed
+
+
+def test_census_checks_on_sample(samples) -> None:
+    rel = sample_rel(samples / "census_state_population_sample.parquet")
+    results = by_name(check_census(rel))
+    assert results["all_states_dc_present"].passed
+    assert results["no_nulls"].passed
