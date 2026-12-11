@@ -10,8 +10,9 @@ compared fairly.
 
 ## Status
 
-Phase 0 (environment, data acquisition, validation and profiling) is in progress. See
-[docs/progress.md](docs/progress.md).
+Phase 0 (environment, data acquisition, validation and profiling) is complete except for Census
+population, which needs a free API key. See [docs/progress.md](docs/progress.md),
+[docs/data_profile.md](docs/data_profile.md) and [docs/architecture.md](docs/architecture.md).
 
 ## Data sources
 
@@ -33,8 +34,13 @@ Requires [uv](https://docs.astral.sh/uv/) and Python 3.12 or newer.
 uv sync
 git config core.hooksPath .githooks   # once per fresh clone: enables the commit identity guard
 uv run pytest
-uv run complaint-radar --help
+uv run complaint-radar fetch --all      # downloads about 1.7 GB; needs about 20 GB free while converting
+uv run complaint-radar validate --all
+uv run complaint-radar profile --all    # also writes local samples used by some tests
+uv run complaint-radar crosswalk
 ```
+
+Data files are never committed. Tests that need the local samples skip when they are absent.
 
 ## Project layout
 
