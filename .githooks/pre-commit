@@ -1,0 +1,16 @@
+#!/bin/sh
+# Blocks any commit that would not count on github.com/grizz6's contribution graph.
+expected_email="100827517+grizz6@users.noreply.github.com"
+expected_name="Grishma Gajurel"
+ident="$(git var GIT_AUTHOR_IDENT)"
+email="$(printf '%s\n' "$ident" | sed -n 's/^.*<\(.*\)>.*$/\1/p')"
+name="$(printf '%s\n' "$ident" | sed -n 's/^\(.*\) <.*$/\1/p')"
+if [ "$email" != "$expected_email" ] || [ "$name" != "$expected_name" ]; then
+  echo "Commit blocked. Author is '$name <$email>'."
+  echo "Expected '$expected_name <$expected_email>'."
+  echo "Fix with:"
+  echo "  git config user.name \"$expected_name\""
+  echo "  git config user.email \"$expected_email\""
+  exit 1
+fi
+exit 0

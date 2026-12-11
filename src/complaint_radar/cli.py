@@ -1,0 +1,85 @@
+"""Command line entry point: `uv run complaint-radar --help`."""
+
+from __future__ import annotations
+
+import importlib
+import logging
+from typing import Annotated
+
+import typer
+from rich.logging import RichHandler
+
+SOURCES = {
+    "cfpb_complaints": "complaint_radar.ingest.cfpb_complaints",
+    "fdic": "complaint_radar.ingest.fdic",
+    "hmda": "complaint_radar.ingest.hmda",
+    "census": "complaint_radar.ingest.census",
+    "cfpb_narratives": "complaint_radar.ingest.cfpb_narratives",
+}
+
+app = typer.Typer(help="Complaint Radar data acquisition, validation and profiling.")
+log = logging.getLogger("complaint_radar")
+
+
+@app.callback()
+def main(verbose: Annotated[bool, typer.Option("--verbose", "-v")] = False) -> None:
+    logging.basicConfig(
+        level=logging.DEBUG if verbose else logging.INFO,
+        format="%(message)s",
+        handlers=[RichHandler(show_path=False)],
+    )
+
+
+def _selected(source: str | None, all_sources: bool) -> list[str]:
+    if all_sources:
+        return list(SOURCES)
+    if not source:
+        raise typer.BadParameter("Pass --source NAME or --all.")
+    if source not in SOURCES:
+        raise typer.BadParameter(f"Unknown source. Choose from: {', '.join(SOURCES)}")
+    return [source]
+
+
+SourceOpt = Annotated[str | None, typer.Option("--source", "-s", help="Source id")]
+AllOpt = Annotated[bool, typer.Option("--all", help="Run every source in order")]
+
+
+@app.command()
+def fetch(source: SourceOpt = None, all_sources: AllOpt = False) -> None:
+    """Download a source with the fallback loop and record provenance."""
+    for name in _selected(source, all_sources):
+        importlib.import_module(SOURCES[name]).fetch()
+
+
+@app.command()
+def validate(source: SourceOpt = None, all_sources: AllOpt = False) -> None:
+    """Run the validation checks for a source."""
+    from complaint_radar.validate import checks
+
+    failed = False
+    for name in _selected(source, all_sources):
+        for result in checks.run(name):
+            log.info("%s %s: %s", "PASS" if result.passed else "FAIL", result.name, result.detail)
+            failed |= not result.passed
+    if failed:
+        raise typer.Exit(code=1)
+
+
+@app.command()
+def profile(source: SourceOpt = None, all_sources: AllOpt = False) -> None:
+    """Profile a source and update docs/data_profile.md."""
+    from complaint_radar.profile import profile_data
+
+    profile_data.run([*_selected(source, all_sources)])
+
+
+@app.command()
+def crosswalk() -> None:
+    """Build the first-pass CFPB to FDIC/HMDA company crosswalk."""
+    from complaint_radar.entity import crosswalk as cw
+
+    cw.run()
+
+
+if __name__ == "__main__":
+    app()

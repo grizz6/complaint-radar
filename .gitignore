@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Data: raw, interim and processed files are never committed
+data/raw/*
+data/interim/*
+data/processed/*
+data/inbox/**/*
+!data/**/.gitkeep
+
+# OS and editors
+.DS_Store
+.idea/
+.vscode/
+
+# Infra build output (Phase 1)
+infra/cdk.out/
