@@ -48,13 +48,21 @@ def _method(name: str) -> dict:
     return next(m for m in get_source(SOURCE_ID)["methods"] if m["name"] == name)
 
 
+def redact(text: str, secret: str) -> str:
+    """Remove a secret from text before it reaches a log or the access log."""
+    return text.replace(secret, "REDACTED") if secret else text
+
+
 def acs5_method(client: PoliteClient) -> list[ProvenanceRecord]:
     key = load_settings().census_api_key
     if not key:
         raise MethodUnavailableError("CENSUS_API_KEY is not set in .env (the API requires a key)")
     method = _method("acs5_api")
     params = {"get": "NAME,B01003_001E", "for": "state:*", "key": key}
-    response = client.get(method["url"], params=params)
+    try:
+        response = client.get(method["url"], params=params)
+    except Exception as exc:  # error text includes the request URL, which contains the key
+        raise RuntimeError(redact(str(exc), key)) from None
     rows = response.json()
     header, body = rows[0], rows[1:]
     df = pl.DataFrame(body, schema=header, orient="row").select(

@@ -28,6 +28,8 @@ def main(verbose: Annotated[bool, typer.Option("--verbose", "-v")] = False) -> N
         format="%(message)s",
         handlers=[RichHandler(show_path=False)],
     )
+    # httpx logs every request URL at INFO level; some URLs carry API keys, so keep it quiet.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 def _selected(source: str | None, all_sources: bool) -> list[str]:
