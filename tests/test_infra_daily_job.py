@@ -1,6 +1,6 @@
 import aws_cdk as cdk
 import pytest
-from access_stack import BOUNDARY_POLICY, EXECUTION_POLICY, AccessStack
+from access_stack import BOUNDARY_POLICY, DEPLOYER_POLICY, EXECUTION_POLICY, AccessStack
 from aws_cdk.assertions import Match, Template
 from daily_job_stack import DailyJobStack
 
@@ -115,3 +115,10 @@ def test_deployments_cannot_grant_more_than_the_boundary(policies) -> None:
     assert not any(
         "*" in action or ("Policy" in action and "Role" not in action) for action in allowed
     )
+
+
+def test_deployer_key_cannot_change_access_or_cost_alarms(policies) -> None:
+    allowed = {a for s in policies[DEPLOYER_POLICY] for a in as_list(s["Action"])}
+    assert not any(a.startswith("iam:") or a.endswith("*") for a in allowed)
+    assert {a for a in allowed if a.startswith("budgets:")} == {"budgets:ViewBudget"}
+    assert "s3:DeleteObject" not in allowed

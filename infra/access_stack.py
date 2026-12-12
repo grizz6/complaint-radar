@@ -12,15 +12,20 @@ from storage_stack import BUCKET_PREFIX, DATABASE, WORKGROUP
 PROJECT = "complaint-radar"
 EXECUTION_POLICY = f"{PROJECT}-cdk-execution"
 BOUNDARY_POLICY = f"{PROJECT}-boundary"
+DEPLOYER_POLICY = f"{PROJECT}-deployer"
 
 
 class AccessStack(cdk.Stack):
-    """Two managed policies.
+    """Three managed policies.
 
     The execution policy replaces `cdk bootstrap`'s default, AdministratorAccess, and covers only
     this project's resources. The boundary caps every role CloudFormation creates: the execution
     policy may create project roles only with the boundary attached, and may never remove it, so a
     deployment cannot grant itself more access.
+
+    The deployer policy is for the person's access key on their laptop. It can deploy through the
+    CDK roles, load data, run queries and read logs. It cannot change IAM, the cost alarms or this
+    stack, so a leaked key cannot widen its own access or switch off the warnings.
     """
 
     def __init__(self, scope: Construct, construct_id: str, **kwargs: Any):
@@ -149,6 +154,93 @@ class AccessStack(cdk.Stack):
             ],
         )
         cdk.CfnOutput(self, "ExecutionPolicyArn", value=policy.managed_policy_arn)
+        self._deployer_policy(bucket, functions, log_groups)
+
+    def _deployer_policy(self, bucket: str, functions: str, log_groups: str) -> None:
+        iam.ManagedPolicy(
+            self,
+            "Deployer",
+            managed_policy_name=DEPLOYER_POLICY,
+            description="Day-to-day access for the Complaint Radar deployer user",
+            statements=[
+                self._allow(
+                    "DeployThroughCdk",
+                    ["sts:AssumeRole"],
+                    [
+                        f"arn:aws:iam::{self.account}:role/cdk-hnb659fds-{role}-role-"
+                        f"{self.account}-{self.region}"
+                        for role in ("deploy", "file-publishing", "lookup")
+                    ],
+                ),
+                self._allow(
+                    "ReadStacks",
+                    [
+                        "cloudformation:DescribeStacks",
+                        "cloudformation:DescribeStackEvents",
+                        "cloudformation:DescribeStackResources",
+                        "cloudformation:GetTemplate",
+                    ],
+                    [
+                        self._arn("cloudformation", "stack/ComplaintRadar*/*"),
+                        self._arn("cloudformation", "stack/CDKToolkit/*"),
+                    ],
+                ),
+                self._allow("ListData", ["s3:ListBucket", "s3:GetBucketLocation"], [bucket]),
+                self._allow("LoadData", ["s3:GetObject", "s3:PutObject"], [f"{bucket}/*"]),
+                self._allow(
+                    "ReadCatalog",
+                    [
+                        "glue:GetDatabase",
+                        "glue:GetDatabases",
+                        "glue:GetTable",
+                        "glue:GetTables",
+                        "glue:GetPartitions",
+                    ],
+                    [
+                        self._arn("glue", "catalog"),
+                        self._arn("glue", f"database/{DATABASE}"),
+                        self._arn("glue", f"table/{DATABASE}/*"),
+                    ],
+                ),
+                self._allow(
+                    "RunQueries",
+                    [
+                        "athena:StartQueryExecution",
+                        "athena:StopQueryExecution",
+                        "athena:GetQueryExecution",
+                        "athena:GetQueryResults",
+                        "athena:GetWorkGroup",
+                    ],
+                    [self._arn("athena", f"workgroup/{WORKGROUP}")],
+                ),
+                self._allow(
+                    "RunDailyJob",
+                    ["lambda:InvokeFunction", "lambda:GetFunctionConfiguration"],
+                    [functions],
+                ),
+                self._allow(
+                    "ReadJobHealth",
+                    [
+                        "logs:FilterLogEvents",
+                        "logs:GetLogEvents",
+                        "logs:DescribeLogStreams",
+                        "scheduler:GetSchedule",
+                        "cloudwatch:DescribeAlarms",
+                        "cloudwatch:DescribeAlarmHistory",
+                    ],
+                    [
+                        log_groups,
+                        self._arn("scheduler", f"schedule/default/{PROJECT}-*"),
+                        self._arn("cloudwatch", "alarm:*"),  # listing alarms is all or nothing
+                    ],
+                ),
+                self._allow(
+                    "ReadBudgets",
+                    ["budgets:ViewBudget"],
+                    [f"arn:aws:budgets::{self.account}:budget/{PROJECT}-*"],
+                ),
+            ],
+        )
 
     def _arn(self, service: str, resource: str) -> str:
         return f"arn:aws:{service}:{self.region}:{self.account}:{resource}"

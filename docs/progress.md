@@ -54,5 +54,9 @@
 - **Daily job deployed (2026-12-12):** the first run in AWS took 4 minutes 10 seconds and published all 181
   months. Athena then showed 19,836,189 complaints, all with unique IDs, equal to the live CFPB API total. A
   second run found nothing new. AWS reported 2,995 of 3,008 MB of memory used, so DuckDB's limit was lowered to
-  1.5 GB (local peak fell from 1.5 to 1.0 GB, same output) and each run now logs its own peak. That change is
-  not deployed yet.
+  1.5 GB (local peak fell from 1.5 to 1.0 GB, same output) and each run now logs its own peak. Deployed
+  the same day.
+- **Deployer access (2026-12-12):** replacement policy written. The policy simulator gave the expected answer for
+  17 allowed and blocked actions, and a temporary session limited to the policy ran the daily tasks for real
+  (query, read results, start the job, read logs, alarms, schedule, stacks, budget and catalog). Not deployed
+  yet: waiting for Griz's approval.
