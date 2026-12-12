@@ -127,8 +127,8 @@ rates as (
 select
     rates.company,
     rates.measure,
-    rates.complaints,
-    rates.prior_complaints,
+    cast(rates.complaints as bigint) as complaints,
+    cast(rates.prior_complaints as bigint) as prior_complaints,
     round(rates.size_units, 3) as size_units,
     round(rates.rate, 2) as complaint_rate,
     round(rates.prior_rate, 2) as prior_complaint_rate,

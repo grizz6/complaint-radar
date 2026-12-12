@@ -24,8 +24,8 @@ select
     states.state_name,
     states.population,
     counts.product_category,
-    counts.complaints,
-    counts.prior_complaints,
+    cast(counts.complaints as bigint) as complaints,
+    cast(counts.prior_complaints as bigint) as prior_complaints,
     round(1e5 * counts.complaints / states.population, 1) as per_100k_residents,
     round(
         1e2 * counts.complaints / nullif(counts.prior_complaints, 0) - 100, 1
