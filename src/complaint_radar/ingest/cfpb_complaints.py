@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import logging
-import re
 import shutil
 from pathlib import Path
 
 import duckdb
 
+from complaint_radar.complaints_sql import typed_select
 from complaint_radar.config import INTERIM_DIR, PROCESSED_DIR, RAW_DIR, REPO_ROOT, get_source
 from complaint_radar.http_client import PoliteClient
 from complaint_radar.ingest.common import (
@@ -26,12 +26,6 @@ SOURCE_ID = "cfpb_complaints"
 RAW = RAW_DIR / SOURCE_ID
 INTERIM = INTERIM_DIR / SOURCE_ID
 PROCESSED = PROCESSED_DIR / SOURCE_ID
-DATE_COLUMNS = ("date_received", "date_sent_to_company")
-
-
-def snake_case(name: str) -> str:
-    """Convert a CSV header to snake_case, e.g. 'Date received' becomes 'date_received'."""
-    return re.sub(r"[^0-9a-z]+", "_", name.strip().lower()).strip("_")
 
 
 def _method(name: str) -> dict:
@@ -68,22 +62,12 @@ def csv_to_parquet(csv_path: Path, out_dir: Path) -> tuple[int, list[tuple[str, 
         "all_varchar=true, header=true)"
     )
     raw_cols = [row[0] for row in con.execute("DESCRIBE src").fetchall()]
-    selects = []
-    for col in raw_cols:
-        new = snake_case(col)
-        quoted = '"' + col.replace('"', '""') + '"'
-        if new in DATE_COLUMNS:
-            selects.append(f"TRY_CAST({quoted} AS DATE) AS {new}")
-        elif new == "complaint_id":
-            selects.append(f"CAST({quoted} AS BIGINT) AS {new}")
-        else:
-            selects.append(f"{quoted} AS {new}")
     con.execute(f"SET temp_directory = '{out_dir.parent / '.duckdb_tmp'}'")
     out_dir.mkdir(parents=True, exist_ok=True)
     con.execute(
         f"""
         COPY (
-            SELECT {", ".join(selects)},
+            SELECT {typed_select(raw_cols)},
                    year(TRY_CAST("Date received" AS DATE)) AS year,
                    month(TRY_CAST("Date received" AS DATE)) AS month
             FROM src
