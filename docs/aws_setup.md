@@ -77,7 +77,7 @@ Usage numbers are estimates for one daily run and are listed so they can be chec
 |---|---|---|---|
 | S3 storage (Standard) | $0.023 per GB-month | under 1 GB | under $0.03 |
 | S3 requests | $0.005 per 1,000 writes, $0.004 per 10,000 reads | a few thousand a month | under $0.05 |
-| Lambda (ARM) | $0.0000133334 per GB-second, $0.20 per million requests | 30 runs of up to 4 minutes at 3 GB, with 10 GB of temporary disk | at most about $0.30 |
+| Lambda (ARM) | $0.0000133334 per GB-second, $0.20 per million requests | 30 runs of about 4 minutes at 3 GB (first run: 4 min 10 s), with 10 GB of temporary disk | at most about $0.30 |
 | EventBridge Scheduler | first 14 million scheduled invocations free | 30 a month | $0 |
 | Glue Data Catalog | free tier, then $1 per 100,000 objects | a few hundred tables and partitions | $0 |
 | Athena | $5.00 per TB scanned | 200 queries of about 150 MB each; capped at 1 GB per query | about $0.15 (at most $1.00 if every query hit the cap) |

@@ -1,6 +1,6 @@
 # Architecture (Phase 1 and later)
 
-Deployed on 2026-12-12: the AWS Budgets alarms, the S3 data bucket, the Glue catalog and the Athena workgroup. The daily Lambda, its schedule and the failure alerts are written and tested, not deployed yet. Account setup steps and a priced monthly estimate are in `docs/aws_setup.md`. Before any further deployment: estimate the monthly cost, show the estimate and the exact
+Everything inside the AWS box below was deployed on 2026-12-12. dbt and Tableau belong to later phases. Account setup steps and a priced monthly estimate are in `docs/aws_setup.md`. Before any further deployment: estimate the monthly cost, show the estimate and the exact
 `cdk diff`, and wait for Griz's approval.
 
 ## Daily pipeline
