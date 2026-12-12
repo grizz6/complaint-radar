@@ -123,3 +123,45 @@ def test_apply_override_exclude_and_unknown_ids() -> None:
         apply_override(
             ROW, {"action": "match", "fdic_certs": ["999"], "hmda_leis": []}, GROUPS, HMDA
         )
+
+
+def _matched(name: str, certs: str = "", leis: str = "", method: str = "fdic:exact") -> dict:
+    return {
+        "cfpb_company": name,
+        "fdic_certs": certs,
+        "hmda_leis": leis,
+        "match_method": method,
+        "needs_review": False,
+    }
+
+
+def test_members_fold_a_merged_bank_into_its_new_owner() -> None:
+    from complaint_radar.entity.crosswalk import company_members
+
+    rows = [
+        _matched("CAPITAL", "1;2"),
+        _matched("DISCOVER", leis="LEI1", method="hmda:exact"),
+        _matched("COLLECTOR", method="excluded"),
+    ]
+    mergers = [{"cfpb_company": "DISCOVER", "fdic_cert": 9, "into": "CAPITAL"}]
+    members = company_members(rows, mergers, {"CAPITAL": "Capital"})
+    assert {m["company"] for m in members} == {"Capital"}
+    assert {(m["member_type"], m["member_id"]) for m in members} == {
+        ("cfpb_company", "CAPITAL"),
+        ("cfpb_company", "DISCOVER"),
+        ("fdic_cert", "1"),
+        ("fdic_cert", "2"),
+        ("fdic_cert", "9"),
+        ("hmda_lei", "LEI1"),
+    }
+
+
+def test_members_reject_shared_charters_and_missing_names() -> None:
+    import pytest
+
+    from complaint_radar.entity.crosswalk import company_members
+
+    with pytest.raises(ValueError, match="belongs to two companies"):
+        company_members([_matched("A", "1"), _matched("B", "1")], [], {"A": "A", "B": "B"})
+    with pytest.raises(ValueError, match="display names"):
+        company_members([_matched("A", "1")], [], {})

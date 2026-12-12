@@ -1,0 +1,19 @@
+version: 2
+
+models:
+  - name: int_reporting_period
+    description: >-
+      The comparison periods as one row: the latest 12 complete months and the 12 months before them. A month
+      is complete once 30 days have passed since it ended, because complaints keep arriving late.
+    columns:
+      - name: current_end
+        description: First day after the latest period.
+        data_tests: [not_null]
+  - name: int_company_complaints
+    description: Complaints per company, month and product, for companies with an approved match.
+  - name: int_company_quarters
+    description: Total assets and deposits per company and quarter, adding up every bank it owns.
+  - name: int_company_mortgages
+    description: Home loans originated per company and year, adding up every lender it owns.
+  - name: measure_exclusions
+    description: Companies left out of one ranking because the size figure does not describe their business.

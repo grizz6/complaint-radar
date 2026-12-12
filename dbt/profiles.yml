@@ -1,0 +1,8 @@
+# Local builds only. No secrets here.
+complaint_radar:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: target/complaint_radar.duckdb
+      threads: 4

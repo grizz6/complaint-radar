@@ -102,7 +102,7 @@ Commit the hook file itself so it lives in the repo. Note in the README's setup 
 | 3 | Tableau dashboard (Tableau Desktop student license for development, published extract on Tableau Public) | Tableau |
 | 4 | Data science: complaint spike detection per company (expected monthly counts, flag anomalies, backtest) and a complaint routing text classifier on the narratives archive (baseline vs embeddings), tracked in MLflow | scikit-learn, MLflow |
 | 5 | Statistics deep dive: interrupted time series on how the CFPB's 2026 product and issue category update shifted complaint counts, with confidence intervals and a written report | statsmodels |
-| 6 (optional) | RAG "ask the archive" demo with cited answers | free LLM API, pgvector |
+| 6 | Public website: look up a bank and see its size-adjusted score, trend and response speed, compare banks, try the complaint classifier, and view the Tableau dashboard. Reads small summary files the pipeline refreshes daily and is hosted free outside AWS. (Replaced the optional RAG demo, Griz, 2026-12-12) | React, FastAPI |
 
 ## 4. Phase 0 steps
 

@@ -1,0 +1,10 @@
+# dbt runs in its own environment: its Athena adapter supports Python up to 3.13, while the rest of
+# the project uses 3.14.
+[project]
+name = "complaint-radar-dbt"
+version = "0.1.0"
+requires-python = ">=3.12,<3.14"
+dependencies = ["dbt-core>=1.11,<1.12", "dbt-duckdb>=1.11"]
+
+[tool.uv]
+package = false

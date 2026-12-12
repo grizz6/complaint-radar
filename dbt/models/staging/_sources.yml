@@ -1,0 +1,21 @@
+version: 2
+
+sources:
+  - name: raw
+    description: Published source data, exactly as the ingestion jobs write it.
+    schema: "{{ 'raw' if target.type == 'duckdb' else 'complaint_radar' }}"
+    tables:
+      - name: complaints
+        description: CFPB Consumer Complaint Database, one row per complaint, refreshed daily.
+      - name: fdic_institutions
+        description: Active FDIC-insured banks with their latest assets and deposits (thousands of dollars).
+      - name: fdic_financials
+        description: Quarterly assets and deposits for every FDIC-insured bank, latest 8 quarters (thousands of dollars).
+      - name: company_members
+        description: >-
+          The approved company matches. One row per CFPB company name, FDIC charter or HMDA lender, with the
+          company it belongs to. Built by `complaint-radar crosswalk`.
+      - name: hmda_lender_volumes
+        description: Mortgage applications and originations per lender and year, from HMDA.
+      - name: state_population
+        description: Total population per state, American Community Survey 5-year estimates.

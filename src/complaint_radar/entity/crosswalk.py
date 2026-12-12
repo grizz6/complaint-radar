@@ -30,10 +30,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import duckdb
+import polars as pl
 import yaml
 from rapidfuzz import fuzz, process
 
-from complaint_radar.config import PROCESSED_DIR, REFERENCE_DIR
+from complaint_radar.config import PROCESSED_DIR, REFERENCE_DIR, SAMPLES_DIR
 from complaint_radar.validate.checks import parquet_rel
 
 log = logging.getLogger(__name__)
@@ -362,8 +363,68 @@ def _write_csv(path, rows: list[dict]) -> None:
         writer.writerows(rows)
 
 
+def company_members(
+    rows: list[dict], mergers: list[dict], display_names: dict[str, str]
+) -> list[dict[str, str]]:
+    """Every accepted company's identifiers in the three sources, one per row.
+
+    A merged bank's name, charter and lenders move to the company it became part of.
+    """
+    matched = {
+        r["cfpb_company"]: r
+        for r in rows
+        if r["match_method"] not in ("unmatched", "excluded") and not r["needs_review"]
+    }
+    into = {m["cfpb_company"]: m["into"] for m in mergers if "cfpb_company" in m}
+    unknown = sorted({m["into"] for m in mergers} - set(matched))
+    if unknown:
+        raise ValueError(f"Mergers point to companies without a match: {unknown}")
+    members: set[tuple[str, str, str]] = set()
+    for name, row in matched.items():
+        parent = into.get(name, name)
+        members.add((parent, "cfpb_company", name))
+        members |= {(parent, "fdic_cert", c) for c in row["fdic_certs"].split(";") if c}
+        members |= {(parent, "hmda_lei", lei) for lei in row["hmda_leis"].split(";") if lei}
+    for merger in mergers:
+        for kind in ("cfpb_company", "fdic_cert", "hmda_lei"):
+            if kind in merger:
+                members.add((merger["into"], kind, str(merger[kind])))
+    unnamed = sorted({parent for parent, _, _ in members} - set(display_names))
+    if unnamed:
+        raise ValueError(f"Add display names for: {unnamed}")
+    owners: dict[tuple[str, str], str] = {}
+    for parent, kind, member in sorted(members):
+        if owners.setdefault((kind, member), parent) != parent:
+            raise ValueError(f"{kind} {member} belongs to two companies")
+    return [
+        {"company": display_names[parent], "member_type": kind, "member_id": member}
+        for parent, kind, member in sorted(members)
+    ]
+
+
+def write_members(members: list[dict[str, str]]) -> None:
+    """Publish the members for dbt, plus the small copies that CI uses."""
+    out = PROCESSED_DIR / "company_members" / "company_members.parquet"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    frame = pl.DataFrame(members)
+    frame.write_parquet(out)
+    frame.write_parquet(SAMPLES_DIR / "company_members.parquet")
+    certs = frame.filter(pl.col("member_type") == "fdic_cert")["member_id"].cast(pl.Int64)
+    pl.read_parquet(PROCESSED_DIR / "fdic" / "financials.parquet").filter(
+        pl.col("CERT").is_in(certs.implode())
+    ).sort("CERT", "REPDTE").write_parquet(SAMPLES_DIR / "fdic_financials_sample.parquet")
+
+
 def run() -> dict[str, object]:
     summary = build()
+    decisions = yaml.safe_load(OVERRIDES_PATH.read_text())
+    with (REFERENCE_DIR / "company_crosswalk.csv").open(newline="") as fh:
+        rows = [{**r, "needs_review": r["needs_review"] == "True"} for r in csv.DictReader(fh)]
+    members = company_members(
+        rows, decisions["mergers"] + decisions["also_owned"], decisions["display_names"]
+    )
+    write_members(members)
+    summary["companies_after_mergers"] = len({m["company"] for m in members})
     for key, value in summary.items():
         log.info("%s: %s", key, value)
     return summary

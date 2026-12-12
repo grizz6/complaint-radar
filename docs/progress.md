@@ -58,5 +58,23 @@
   the same day.
 - **Deployer access (2026-12-12):** replacement policy written. The policy simulator gave the expected answer for
   17 allowed and blocked actions, and a temporary session limited to the policy ran the daily tasks for real
-  (query, read results, start the job, read logs, alarms, schedule, stacks, budget and catalog). The policy is
-  deployed; Griz swaps it in for `AdministratorAccess` in the console, then a deployment is tested with it.
+  (query, read results, start the job, read logs, alarms, schedule, stacks, budget and catalog). Griz
+  swapped it in for `AdministratorAccess` the same day. Deploying, querying, running the job and reading its logs
+  all work with it, and calls outside the project are refused.
+
+## Phase 2
+
+- **Clean tables (2026-12-12):** dbt project with five models over complaints, banks, mortgage lenders and states.
+  All 20 data tests pass on the full local data, and the same SQL returns 19,836,189 complaints with no missing
+  category in Athena. A test found 3 institutions the FDIC lists without financial reports (Bank of China, Banco
+  Cooperativo de Puerto Rico, French-American Banking Corporation); they are kept with blank deposits, and none is
+  in the company crosswalk.
+- **Category history:** 21 published product names map to 11 categories. The kickoff expected a 2026 category
+  update, which Phase 5 was planned around. The data shows only one change in 2026: a new issue, "Debanking",
+  first seen on 2026-10-29 with 56 complaints by 2026-12-10. The last broad change was in August 2023.
+- **Company rankings (2026-12-12):** size, monthly, ranking, response and state models for 29 companies (30 approved
+  matches, with Discover folded into Capital One). Comparing November 2025 to October 2026 with the year before.
+  All 49 dbt checks pass. A separate calculation from the raw files matched all 71 ranking rows, and the same SQL
+  ran in Athena with every company, state and product present.
+- **What the CFPB data cannot answer:** it records whether a company replied on time, not how many days it took.
+  27 of the 29 companies answered at least 99% on time, so this separates companies only at the bottom.
