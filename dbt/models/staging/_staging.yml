@@ -1,0 +1,80 @@
+version: 2
+
+models:
+  - name: product_categories
+    description: Maps every product name the CFPB has used since 2011 to the 11 products it uses today.
+    columns:
+      - name: product_category
+        data_tests: [not_null]
+
+  - name: stg_complaints
+    description: One row per complaint, with product categories that are consistent across all years.
+    columns:
+      - name: complaint_id
+        description: The CFPB's complaint number.
+        data_tests: [unique, not_null]
+      - name: date_received
+        data_tests: [not_null]
+      - name: month_received
+        description: First day of the month the complaint was received.
+        data_tests: [not_null]
+      - name: product_category
+        description: The product, under the CFPB's current names. Use this for any comparison over time.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - Checking or savings account
+                  - Credit card
+                  - Credit reporting
+                  - Debt collection
+                  - Debt or credit management
+                  - Money transfer or virtual currency
+                  - Mortgage
+                  - Payday, title or personal loan
+                  - Prepaid card
+                  - Student loan
+                  - Vehicle loan or lease
+      - name: original_product
+        description: The product name as published at the time.
+      - name: company
+        data_tests: [not_null]
+      - name: is_response_pending
+        description: The company has not given a final answer yet. Most complaints settle within 60 days.
+      - name: received_relief
+        description: The company closed the complaint with money or another remedy.
+      - name: is_timely
+        description: The company answered within the CFPB's deadline.
+        data_tests: [not_null]
+
+  - name: stg_fdic_banks
+    description: One row per active FDIC-insured bank, in dollars.
+    columns:
+      - name: fdic_cert
+        data_tests: [unique, not_null]
+      - name: bank_group_id
+        description: Holding company, or the bank itself when it has none.
+        data_tests: [not_null]
+      - name: deposits_usd
+        description: Blank for the few institutions the FDIC lists without any financial reports.
+        data_tests:
+          - not_null:
+              config:
+                where: report_date is not null
+
+  - name: stg_mortgage_lenders
+    description: One row per mortgage lender and year.
+    columns:
+      - name: lei
+        data_tests: [not_null]
+      - name: originations
+        data_tests: [not_null]
+
+  - name: stg_states
+    description: One row per state, DC and Puerto Rico, with population.
+    columns:
+      - name: state_code
+        data_tests: [unique, not_null]
+      - name: population
+        data_tests: [not_null]

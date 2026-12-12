@@ -1,0 +1,15 @@
+version: 2
+
+sources:
+  - name: raw
+    description: Published source data, exactly as the ingestion jobs write it.
+    schema: "{{ 'raw' if target.type == 'duckdb' else 'complaint_radar' }}"
+    tables:
+      - name: complaints
+        description: CFPB Consumer Complaint Database, one row per complaint, refreshed daily.
+      - name: fdic_institutions
+        description: Active FDIC-insured banks with their latest assets and deposits (thousands of dollars).
+      - name: hmda_lender_volumes
+        description: Mortgage applications and originations per lender and year, from HMDA.
+      - name: state_population
+        description: Total population per state, American Community Survey 5-year estimates.

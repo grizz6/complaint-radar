@@ -29,3 +29,8 @@ logs/
 infra/node_modules/
 infra/cdk.out/
 infra/build/
+
+# dbt's generated files and local database.
+dbt/target/
+dbt/logs/
+dbt/.user.yml
