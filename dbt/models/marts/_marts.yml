@@ -1,0 +1,93 @@
+version: 2
+
+models:
+  - name: mart_company_rankings
+    description: >-
+      Size-adjusted complaint rates. One row per company and measure, for the latest 12 complete months, with
+      the change from the 12 months before. Merged companies count as one throughout.
+    columns:
+      - name: company
+        data_tests: [not_null]
+      - name: measure
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [all_per_billion_deposits, checking_per_billion_deposits, mortgage_per_1000_loans]
+      - name: size_units
+        description: Billions of dollars in deposits, or thousands of home loans originated.
+        data_tests: [not_null]
+      - name: complaint_rate
+        description: Complaints divided by size_units.
+        data_tests: [not_null]
+      - name: has_spike_month
+        description: >-
+          One month holds at least a quarter of the complaints in either period, so a single event drives the
+          change.
+      - name: rank_highest_rate
+        description: 1 is the highest complaint rate. Blank when the company is not ranked.
+      - name: not_ranked_reason
+        description: Why a company has no rank.
+  - name: mart_company_responses
+    description: >-
+      How each company handled the complaints it closed in the latest 12 complete months. The CFPB publishes
+      whether an answer was on time, not how many days it took.
+    columns:
+      - name: company
+        data_tests: [unique, not_null]
+  - name: mart_company_monthly
+    description: Complaints per company, month and product, with deposits at the time, for trend charts.
+  - name: mart_state_rates
+    description: Complaints per 100,000 residents by state and product, for all companies.
+    columns:
+      - name: per_100k_residents
+        data_tests: [not_null]
+
+unit_tests:
+  - name: rates_use_average_size_and_rank_the_highest_first
+    description: >-
+      A has 200 complaints on average deposits of $2B (rate 100). B has 300 on $10B (rate 30). C has a higher
+      rate than both but only 50 complaints, so it is not ranked.
+    model: mart_company_rankings
+    given:
+      - input: ref('int_reporting_period')
+        rows:
+          - {data_through: 2026-12-10, prior_start: 2024-11-01, current_start: 2025-11-01, current_end: 2026-11-01}
+      - input: ref('int_company_complaints')
+        rows:
+          - {company: A, month_received: 2025-12-01, product_category: Credit card, complaints: 120}
+          - {company: A, month_received: 2026-06-01, product_category: Credit card, complaints: 80}
+          - {company: A, month_received: 2025-01-01, product_category: Credit card, complaints: 100}
+          - {company: A, month_received: 2026-11-01, product_category: Credit card, complaints: 999}
+          - {company: B, month_received: 2026-01-01, product_category: Credit card, complaints: 300}
+          - {company: B, month_received: 2024-11-01, product_category: Credit card, complaints: 300}
+          - {company: C, month_received: 2026-01-01, product_category: Credit card, complaints: 50}
+      - input: ref('int_company_quarters')
+        rows:
+          - {company: A, quarter_end: 2025-12-31, deposits_usd: 1000000000}
+          - {company: A, quarter_end: 2026-03-31, deposits_usd: 3000000000}
+          - {company: A, quarter_end: 2025-03-31, deposits_usd: 2000000000}
+          - {company: B, quarter_end: 2026-03-31, deposits_usd: 10000000000}
+          - {company: B, quarter_end: 2024-12-31, deposits_usd: 5000000000}
+          - {company: C, quarter_end: 2026-03-31, deposits_usd: 1000000000}
+          - {company: D, quarter_end: 2026-03-31, deposits_usd: 1000000000}
+      - input: ref('int_company_mortgages')
+        rows: []
+      - input: ref('measure_exclusions')
+        rows: []
+    expect:
+      rows:
+        - {company: A, complaints: 200, prior_complaints: 100, size_units: 2, complaint_rate: 100, prior_complaint_rate: 50, rate_change_pct: 100, rank_highest_rate: 1, not_ranked_reason: null}
+        - {company: B, complaints: 300, prior_complaints: 300, size_units: 10, complaint_rate: 30, prior_complaint_rate: 60, rate_change_pct: -50, rank_highest_rate: 2, not_ranked_reason: null}
+        - {company: C, complaints: 50, prior_complaints: 0, size_units: 1, complaint_rate: 50, prior_complaint_rate: null, rate_change_pct: null, rank_highest_rate: null, not_ranked_reason: Fewer than 100 complaints in the period}
+
+  - name: months_stay_open_for_30_days
+    description: On December 10 November is still filling up, so the period ends with October.
+    model: int_reporting_period
+    given:
+      - input: ref('stg_complaints')
+        rows:
+          - {date_received: 2026-12-10}
+          - {date_received: 2020-01-01}
+    expect:
+      rows:
+        - {data_through: 2026-12-10, prior_start: 2024-11-01, current_start: 2025-11-01, current_end: 2026-11-01}

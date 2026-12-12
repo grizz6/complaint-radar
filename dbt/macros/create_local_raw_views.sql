@@ -9,6 +9,8 @@
         'fdic_institutions': root ~ '/fdic_institutions_sample.parquet',
         'hmda_lender_volumes': root ~ '/hmda_lender_volumes_sample.parquet',
         'state_population': root ~ '/census_state_population_sample.parquet',
+        'fdic_financials': root ~ '/fdic_financials_sample.parquet',
+        'company_members': root ~ '/company_members.parquet',
       } %}
     {% else %}
       {% set root = '../data/processed' %}
@@ -17,6 +19,8 @@
         'fdic_institutions': root ~ '/fdic/institutions.parquet',
         'hmda_lender_volumes': root ~ '/hmda/lender_volumes.parquet',
         'state_population': root ~ '/census/state_population.parquet',
+        'fdic_financials': root ~ '/fdic/financials.parquet',
+        'company_members': root ~ '/company_members/company_members.parquet',
       } %}
     {% endif %}
     {% do run_query('create schema if not exists raw') %}
