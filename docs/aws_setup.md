@@ -119,6 +119,17 @@ npx cdk bootstrap aws://$ACCOUNT/us-east-2 --profile complaint-radar --terminati
 npx cdk deploy ComplaintRadarStorage --profile complaint-radar
 ```
 
+**Uploading the processed data.** Run from the project folder, with `BUCKET` set to the `DataBucketName` the
+storage stack prints. Complaint narratives and raw downloads stay local.
+
+```bash
+DEST=s3://$BUCKET/processed
+aws s3 sync data/processed/cfpb_complaints $DEST/complaints --exclude "*" --include "*.parquet" --profile complaint-radar
+aws s3 cp data/processed/fdic/institutions.parquet $DEST/fdic_institutions/ --profile complaint-radar
+aws s3 cp data/processed/hmda/lender_volumes.parquet $DEST/hmda_lender_volumes/ --profile complaint-radar
+aws s3 cp data/processed/census/state_population.parquet $DEST/state_population/ --profile complaint-radar
+```
+
 **Removing it.** The storage stack has deletion protection, and the bucket is kept even if the stack is deleted,
 so a mistake cannot destroy the data. To stop completely: turn off the protection, run `cdk destroy`, then empty
 and delete the bucket in the S3 console.

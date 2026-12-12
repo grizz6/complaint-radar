@@ -41,4 +41,8 @@
 - **Storage and queries (2026-12-12):** data bucket, Glue catalog (4 tables), Athena workgroup with the 1 GB cap
   and a limited deployment policy are written, tested and previewed. Deployed the same day with Griz's approval
   and read back from AWS: bucket privacy, encryption, lifecycle rules, the query cap and all four tables match
-  the code. Test queries succeed on the empty tables. Data upload is the next step.
+  the code. Test queries succeed on the empty tables.
+- **Data upload (2026-12-12):** 184 Parquet files (156,962,178 bytes) uploaded to `processed/`, with the same
+  count and total size as the local files. Seven queries run in both Athena and local DuckDB gave identical
+  results, including all 181 months of complaints separately (19,778,669 complaints, 4,197 banks, 624
+  lender-years, 52 state rows including DC and Puerto Rico). Together they scanned 126.3 MB.
