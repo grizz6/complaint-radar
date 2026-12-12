@@ -20,3 +20,22 @@ jobs:
         run: uv run ruff format --check .
       - name: Unit tests (no network)
         run: uv run pytest
+
+  dbt:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dbt
+    env:
+      DBT_DATA: samples
+      DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: dbt/uv.lock
+      - name: Install dbt
+        run: uv sync --locked
+      - name: Build and test the SQL models on sample data
+        run: mkdir -p target && uv run dbt build --profiles-dir .
