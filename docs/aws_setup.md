@@ -99,3 +99,37 @@ This installs the CDK tool inside the project, then previews the change without 
 ```bash
 cd infra && npm ci && npx cdk diff --method=template --profile complaint-radar
 ```
+
+## Storage and queries
+
+| Piece | What it does |
+|---|---|
+| S3 bucket | Private and encrypted, HTTPS only. `raw/` moves to cheaper archive storage after 30 days, `athena-results/` is deleted after 7 days, `processed/` is kept |
+| Glue database `complaint_radar` | Table definitions for complaints, FDIC institutions, HMDA lender volumes and state population |
+| Athena workgroup `complaint-radar` | Stops any query that would scan more than 1 GB |
+| Policy `complaint-radar-cdk-execution` | Limits what CloudFormation may change to the three pieces above, in place of CDK's default administrator access |
+
+**Deploy order.** The policy goes first, because the one-time CDK setup uses it. Run from `infra/`, with
+`ACCOUNT` set to the AWS account number:
+
+```bash
+npx cdk deploy ComplaintRadarAccess --profile complaint-radar
+npx cdk bootstrap aws://$ACCOUNT/us-east-2 --profile complaint-radar --termination-protection \
+  --cloudformation-execution-policies arn:aws:iam::$ACCOUNT:policy/complaint-radar-cdk-execution
+npx cdk deploy ComplaintRadarStorage --profile complaint-radar
+```
+
+**Uploading the processed data.** Run from the project folder, with `BUCKET` set to the `DataBucketName` the
+storage stack prints. Complaint narratives and raw downloads stay local.
+
+```bash
+DEST=s3://$BUCKET/processed
+aws s3 sync data/processed/cfpb_complaints $DEST/complaints --exclude "*" --include "*.parquet" --profile complaint-radar
+aws s3 cp data/processed/fdic/institutions.parquet $DEST/fdic_institutions/ --profile complaint-radar
+aws s3 cp data/processed/hmda/lender_volumes.parquet $DEST/hmda_lender_volumes/ --profile complaint-radar
+aws s3 cp data/processed/census/state_population.parquet $DEST/state_population/ --profile complaint-radar
+```
+
+**Removing it.** The storage stack has deletion protection, and the bucket is kept even if the stack is deleted,
+so a mistake cannot destroy the data. To stop completely: turn off the protection, run `cdk destroy`, then empty
+and delete the bucket in the S3 console.

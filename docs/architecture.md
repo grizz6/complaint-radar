@@ -1,6 +1,6 @@
-# Architecture (Phase 1 and later): design only
+# Architecture (Phase 1 and later)
 
-Nothing here is deployed. Account setup steps and a priced monthly estimate are in `docs/aws_setup.md`. Before any deployment: estimate the monthly cost, show the estimate and the exact
+Deployed on 2026-12-12: the AWS Budgets alarms, the S3 data bucket, the Glue catalog and the Athena workgroup. The daily Lambda, its schedule and the failure alerts are still design. Account setup steps and a priced monthly estimate are in `docs/aws_setup.md`. Before any further deployment: estimate the monthly cost, show the estimate and the exact
 `cdk diff`, and wait for Griz's approval.
 
 ## Daily pipeline
@@ -32,6 +32,7 @@ flowchart LR
 | Schedule | EventBridge Scheduler, once a day | Free tier covers it |
 | Incremental logic | Request complaints received since the latest stored date minus 7 days, then upsert by complaint ID | Captures late updates to company responses |
 | Catalog and query | Glue Data Catalog tables, Athena workgroup with a bytes-scanned-per-query limit | Pay per query; the cap prevents a runaway scan |
+| Partitions | Partition projection on `year` and `month` | Athena derives the month folders from a rule, so there is no crawler or per-month catalog update |
 | Alerts | SNS email on Lambda errors (CloudWatch alarm on the Errors metric) | Free at this volume |
 | Cost guardrails | AWS Budgets alarms at $1 and $5, actual and forecast, deployed before any other stack | Early warning against the $0 target |
 | Security | Least-privilege IAM role per function, bucket blocks public access, tags `project=complaint-radar` on everything | Standard practice and easy cost attribution |
