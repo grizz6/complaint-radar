@@ -5,7 +5,9 @@ from __future__ import annotations
 import os
 
 import aws_cdk as cdk
+from access_stack import AccessStack
 from budget_stack import BudgetStack
+from storage_stack import StorageStack
 
 from complaint_radar.config import load_settings
 
@@ -18,13 +20,30 @@ if not alert_email:
 
 app = cdk.App()
 cdk.Tags.of(app).add("project", "complaint-radar")
+env = cdk.Environment(account=os.environ.get("CDK_DEFAULT_ACCOUNT"), region=REGION)
+
+# These two stacks upload no files, so they can go out before `cdk bootstrap`: the cost alarms have
+# to exist first, and the access policy is an input to bootstrap itself.
 BudgetStack(
     app,
     "ComplaintRadarBudgets",
     alert_email=alert_email,
     description="Complaint Radar: monthly cost alarms at $1 and $5",
-    env=cdk.Environment(account=os.environ.get("CDK_DEFAULT_ACCOUNT"), region=REGION),
-    # This stack has no files to upload, so it can go out before `cdk bootstrap` creates anything.
+    env=env,
     synthesizer=cdk.LegacyStackSynthesizer(),
+)
+AccessStack(
+    app,
+    "ComplaintRadarAccess",
+    description="Complaint Radar: permissions CloudFormation uses to deploy the project",
+    env=env,
+    synthesizer=cdk.LegacyStackSynthesizer(),
+)
+StorageStack(
+    app,
+    "ComplaintRadarStorage",
+    description="Complaint Radar: data bucket, Glue catalog and Athena workgroup",
+    env=env,
+    termination_protection=True,
 )
 app.synth()
