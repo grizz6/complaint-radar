@@ -13,10 +13,7 @@ from __future__ import annotations
 
 import json
 import logging
-import os
-import resource
 import shutil
-import tempfile
 import time
 import urllib.request
 import zipfile
@@ -73,6 +70,12 @@ class Store(Protocol):
 
     def upload(self, path: Path, key: str) -> None: ...
 
+    def list_files(self, prefix: str) -> dict[str, str]:
+        """Every key under the prefix, with a tag that changes when the file does."""
+        ...
+
+    def download(self, key: str, path: Path) -> None: ...
+
 
 class S3Store:
     """Store backed by one S3 bucket."""
@@ -100,6 +103,15 @@ class S3Store:
 
     def upload(self, path: Path, key: str) -> None:
         self._s3.upload_file(str(path), self._bucket, key)
+
+    def list_files(self, prefix: str) -> dict[str, str]:
+        pages = self._s3.get_paginator("list_objects_v2").paginate(
+            Bucket=self._bucket, Prefix=prefix
+        )
+        return {item["Key"]: item["ETag"] for page in pages for item in page.get("Contents", [])}
+
+    def download(self, key: str, path: Path) -> None:
+        self._s3.download_file(self._bucket, key, str(path))
 
 
 def _request(url: str, method: str = "GET") -> urllib.request.Request:
@@ -276,20 +288,4 @@ def refresh(
         "finished_at": datetime.now(UTC).isoformat(timespec="seconds"),
     }
     store.write_json(STATE_KEY, {**summary, "source": source, "months": months})
-    return summary
-
-
-def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
-    """AWS Lambda entry point. Any exception marks the run as failed, which triggers the email."""
-    logging.getLogger().setLevel(logging.INFO)
-    with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
-        summary = refresh(
-            os.environ["SOURCE_URL"],
-            S3Store(os.environ["DATA_BUCKET"]),
-            Path(tmp),
-            memory_limit=os.environ["DUCKDB_MEMORY"],
-        )
-    # AWS's own "Max Memory Used" may include file cache, so log what the process itself needed.
-    peak_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024  # kilobytes on Linux
-    log.info("Process peak memory: %d MB. Summary: %s", peak_mb, json.dumps(summary))
     return summary

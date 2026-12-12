@@ -11,7 +11,9 @@ SAMPLES = {
     "hmda_lender_volumes": "hmda_lender_volumes_sample.parquet",
     "state_population": "census_state_population_sample.parquet",
 }
+RESULTS = {name for name in TABLES if name.startswith("mart_")}
 ATHENA_TYPES = {
+    "BOOLEAN": "boolean",
     "VARCHAR": "string",
     "BIGINT": "bigint",
     "INTEGER": "int",
@@ -77,7 +79,7 @@ def test_workgroup_enforces_the_1_gb_query_cap(storage: Template) -> None:
     )
 
 
-@pytest.mark.parametrize("table", sorted(TABLES))
+@pytest.mark.parametrize("table", sorted(set(TABLES) - RESULTS))
 def test_table_columns_match_the_parquet_files(table: str, samples) -> None:
     described = duckdb.sql(f"DESCRIBE SELECT * FROM read_parquet('{samples / SAMPLES[table]}')")
     actual = {name.lower(): ATHENA_TYPES[kind] for name, kind, *_ in described.fetchall()}

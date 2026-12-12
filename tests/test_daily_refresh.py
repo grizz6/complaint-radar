@@ -2,15 +2,14 @@
 
 import csv
 import io
-import json
 import threading
 import zipfile
 from datetime import UTC, datetime, timedelta
 from email.utils import format_datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-import duckdb
 import pytest
+from conftest import FolderStore
 
 from complaint_radar.pipeline.daily_refresh import STATE_KEY, RefreshError, refresh
 
@@ -81,34 +80,6 @@ class FakeSite:
         with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
             archive.writestr("complaints.csv", text.getvalue())
         self.body = buffer.getvalue()
-
-
-class FolderStore:
-    """Stands in for the S3 bucket and records every write."""
-
-    def __init__(self, root) -> None:
-        self.root, self.writes = root, []
-
-    def read_json(self, key):
-        path = self.root / key
-        return json.loads(path.read_text()) if path.exists() else None
-
-    def write_json(self, key, value) -> None:
-        self._write(key, json.dumps(value).encode())
-
-    def upload(self, path, key) -> None:
-        self._write(key, path.read_bytes())
-
-    def _write(self, key, data) -> None:
-        self.writes.append(key)
-        (self.root / key).parent.mkdir(parents=True, exist_ok=True)
-        (self.root / key).write_bytes(data)
-
-    def table(self, sql: str):
-        rel = (
-            f"read_parquet('{self.root}/processed/complaints/**/*.parquet', hive_partitioning=true)"
-        )
-        return duckdb.sql(sql.format(t=rel)).fetchall()
 
 
 @pytest.fixture

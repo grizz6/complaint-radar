@@ -1,7 +1,8 @@
-"""The daily complaints refresh: Lambda function, schedule, and failure emails."""
+"""The daily refresh of complaints and results: Lambda function, schedule, and failure emails."""
 
 from __future__ import annotations
 
+import json
 import shutil
 import subprocess
 from importlib.metadata import version
@@ -20,6 +21,7 @@ from aws_cdk import aws_scheduler_targets as targets
 from aws_cdk import aws_sns as sns
 from aws_cdk import aws_sns_subscriptions as subscriptions
 from constructs import Construct
+from sql_bundle import build_sql_bundle
 from storage_stack import BUCKET_PREFIX
 
 SOURCE_DIR = Path(__file__).resolve().parents[1] / "src" / "complaint_radar"
@@ -29,7 +31,7 @@ DUCKDB_MEMORY = "1500MB"  # about half, leaving room for Python, uploads and fil
 
 
 def build_package(out_dir: Path) -> Path:
-    """Assemble the Lambda folder: the job's own modules plus DuckDB for Linux on ARM."""
+    """Assemble the Lambda folder: the job's modules, the dbt SQL, and DuckDB for Linux on ARM."""
     shutil.rmtree(out_dir, ignore_errors=True)
     package = out_dir / "complaint_radar"
     package.mkdir(parents=True)
@@ -38,6 +40,8 @@ def build_package(out_dir: Path) -> Path:
     shutil.copytree(
         SOURCE_DIR / "pipeline", package / "pipeline", ignore=shutil.ignore_patterns("__pycache__")
     )
+    bundle = package / "pipeline" / "results_sql.json"
+    bundle.write_text(json.dumps(build_sql_bundle(), indent=1))
     subprocess.run(
         [
             *("uv", "pip", "install", "--quiet", "--no-deps", "--only-binary", ":all:"),
@@ -85,43 +89,47 @@ class DailyJobStack(cdk.Stack):
             "JobRole",
             role_name=FUNCTION_NAME,
             assumed_by=iam.ServicePrincipal("lambda.amazonaws.com"),
-            description="Daily refresh: replace complaint months and keep its state file",
+            description="Daily refresh: replace complaint months and rebuild the results",
         )
         log_group.grant_write(role)
         role.add_to_policy(
             iam.PolicyStatement(
-                sid="WriteComplaints",
+                sid="WriteTablesAndState",
                 actions=["s3:PutObject", "s3:AbortMultipartUpload"],
                 resources=[
                     f"arn:aws:s3:::{bucket}/processed/complaints/*",
+                    f"arn:aws:s3:::{bucket}/processed/mart_*",
                     f"arn:aws:s3:::{bucket}/state/*",
                 ],
             )
         )
         role.add_to_policy(
             iam.PolicyStatement(
-                sid="ReadState",
+                sid="ReadTablesAndState",
                 actions=["s3:GetObject"],
-                resources=[f"arn:aws:s3:::{bucket}/state/*"],
+                resources=[
+                    f"arn:aws:s3:::{bucket}/processed/*",
+                    f"arn:aws:s3:::{bucket}/state/*",
+                ],
             )
         )
         role.add_to_policy(
-            # Without this, S3 answers "access denied" instead of "not found" on the first run.
+            # Also makes S3 answer "not found" instead of "access denied" for a missing state file.
             iam.PolicyStatement(
-                sid="TellMissingFromForbidden",
+                sid="ListTablesAndState",
                 actions=["s3:ListBucket"],
                 resources=[f"arn:aws:s3:::{bucket}"],
-                conditions={"StringLike": {"s3:prefix": "state/*"}},
+                conditions={"StringLike": {"s3:prefix": ["processed/*", "state/*"]}},
             )
         )
         return lambda_.Function(
             self,
             "Function",
             function_name=FUNCTION_NAME,
-            description="Brings the complaints table in line with the CFPB's daily file",
+            description="Refreshes complaints from the CFPB's daily file and rebuilds the results",
             runtime=lambda_.Runtime.PYTHON_3_14,
             architecture=lambda_.Architecture.ARM_64,
-            handler="complaint_radar.pipeline.daily_refresh.handler",
+            handler="complaint_radar.pipeline.handler.handler",
             code=lambda_.Code.from_asset(str(package_dir)),
             role=role,
             log_group=log_group,
