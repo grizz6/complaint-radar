@@ -33,3 +33,6 @@
 - **Prep (2026-12-11):** AWS setup guide written in `docs/aws_setup.md` (root account security, CLI install,
   two IAM users, region and Athena cap). Prices verified from the official AWS price list; expected cost is
   well under $1 a month. Waiting on Griz for the account steps before any AWS work.
+- **Budget alarms (2026-12-12):** AWS access confirmed. The account turned out to be limited to `us-east-2`, so
+  the region changed from `us-east-1`. The $1 and $5 alarms are written in CDK (`infra/`), tested and previewed.
+  Not deployed yet: waiting for Griz's approval.
