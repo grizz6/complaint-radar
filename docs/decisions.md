@@ -39,3 +39,4 @@
 | 2026-12-12 | Save the state file last and never write after a failed check | A run that fails part way is repaired by the next run |
 | 2026-12-12 | Do not keep the daily ZIP in S3; removed the unused `raw/` archive rule | It would add about 11 GB a month of data the CFPB already publishes |
 | 2026-12-12 | Permissions boundary on every project role | Deployments can create roles but cannot grant them more than the boundary allows |
+| 2026-12-12 | The laptop key loses administrator rights after setup; cost alarms and access policies stay outside its reach | A leaked key could not create expensive resources, widen its own access, or silence the warnings |

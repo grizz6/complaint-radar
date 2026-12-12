@@ -34,7 +34,7 @@ In the console, open **IAM** (search "IAM" in the top bar), then **Users**, **Cr
 
 | User | Used for | Permissions |
 |---|---|---|
-| `complaint-radar-deployer` | Deploying the pipeline with AWS CDK from your laptop | `AdministratorAccess` only until the one-time CDK setup (`cdk bootstrap`) is done, then swapped for a policy that can only use the CDK deployment roles |
+| `complaint-radar-deployer` | Deploying the pipeline with AWS CDK from your laptop | `AdministratorAccess` only during setup, then swapped for the `complaint-radar-deployer` policy (see [Reducing the deployer's access](#reducing-the-deployers-access)) |
 | `complaint-radar-readonly` | Optional MCP servers that read docs, prices and logs | `ReadOnlyAccess` |
 
 For each user: leave **console access off**, attach the permissions above, create the user, then open it and
@@ -149,3 +149,24 @@ AWS then emails a link that must be clicked once to confirm the failure alerts. 
 ```bash
 aws lambda invoke --function-name complaint-radar-daily-refresh --cli-read-timeout 900 --profile complaint-radar /dev/stdout
 ```
+
+## Reducing the deployer's access
+
+Once the daily job is live, the deployer key no longer needs administrator rights. The
+`complaint-radar-deployer` policy in `ComplaintRadarAccess` replaces them:
+
+| Can | Cannot |
+|---|---|
+| Deploy the storage and daily job stacks through the CDK roles | Change users, keys, roles or policies |
+| Upload data, run Athena queries in the project workgroup | Delete data files or the bucket |
+| Start the daily job, read its logs, alarms and schedule | Change or remove the cost alarms |
+| View the budgets | Use any other AWS service |
+
+In the console: **IAM**, **Users**, `complaint-radar-deployer`, **Permissions** tab.
+
+1. **Add permissions**, **Attach policies directly**, search `complaint-radar-deployer`, tick it, **Add permissions**.
+2. Tick `AdministratorAccess` and choose **Remove**.
+
+Add the new policy first, so the key always has working access. The budgets and access stacks are changed
+rarely and on purpose need administrator rights: attach `AdministratorAccess` again for that one deployment,
+then remove it.
