@@ -14,7 +14,7 @@ compared fairly.
 |---|---|---|
 | 0 | Five data sources acquired, validated and profiled | Done |
 | 1 | Daily pipeline on AWS (S3, Lambda, Glue, Athena) with cost and failure alerts | Live |
-| 2 | Tested SQL models in dbt: clean tables, company matching, size-adjusted results | In progress |
+| 2 | Tested SQL models in dbt: clean tables, company matching, size-adjusted results | Live, rebuilt daily |
 | 3 | Tableau dashboard | Planned |
 | 4 | Complaint classifier: simple baseline against neural networks | Planned |
 | 5 | Statistical study of a complaint category change | Planned |

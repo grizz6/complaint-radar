@@ -1,6 +1,6 @@
 # Architecture (Phase 1 and later)
 
-Everything inside the AWS box below was deployed on 2026-12-12, except step 2 of the Lambda, which is written and tested but not deployed yet. Account setup steps and a priced monthly estimate are in `docs/aws_setup.md`. Before any further deployment: estimate the monthly cost, show the estimate and the exact
+Everything inside the AWS box below was deployed on 2026-12-12. Account setup steps and a priced monthly estimate are in `docs/aws_setup.md`. Before any further deployment: estimate the monthly cost, show the estimate and the exact
 `cdk diff`, and wait for Griz's approval.
 
 ## Daily pipeline
