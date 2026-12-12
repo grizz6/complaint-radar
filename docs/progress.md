@@ -58,5 +58,5 @@
   the same day.
 - **Deployer access (2026-12-12):** replacement policy written. The policy simulator gave the expected answer for
   17 allowed and blocked actions, and a temporary session limited to the policy ran the daily tasks for real
-  (query, read results, start the job, read logs, alarms, schedule, stacks, budget and catalog). Not deployed
-  yet: waiting for Griz's approval.
+  (query, read results, start the job, read logs, alarms, schedule, stacks, budget and catalog). The policy is
+  deployed; Griz swaps it in for `AdministratorAccess` in the console, then a deployment is tested with it.
