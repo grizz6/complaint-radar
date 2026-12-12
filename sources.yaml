@@ -33,7 +33,7 @@ sources:
           format: csv
           no_aggs: "true"
         format: json or csv
-        notes: "Live 2026-12-10: JSON response; hits.total.value gives the count for a date window. Used for row-count validation and as the Phase 1 incremental method."
+        notes: "Live 2026-12-10: JSON response; hits.total.value gives the count for a date window. Used for row-count validation. CSV exports are limited to 100,000 rows and 2 requests a minute (cfpb/ccdb5-api, checked 2026-12-12), so the daily job uses the bulk file instead."
       - name: discovery
         kind: manual_search
         where:
