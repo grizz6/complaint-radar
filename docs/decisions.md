@@ -40,3 +40,7 @@
 | 2026-12-12 | Do not keep the daily ZIP in S3; removed the unused `raw/` archive rule | It would add about 11 GB a month of data the CFPB already publishes |
 | 2026-12-12 | Permissions boundary on every project role | Deployments can create roles but cannot grant them more than the boundary allows |
 | 2026-12-12 | The laptop key loses administrator rights after setup; cost alarms and access policies stay outside its reach | A leaked key could not create expensive resources, widen its own access, or silence the warnings |
+| 2026-12-12 | Phase 6 becomes a public website instead of the RAG demo | Griz's choice; it brings the data, dashboard and classifier together and is hosted outside AWS so it outlives the Free plan |
+| 2026-12-12 | Every historical product name maps to the CFPB's current 11 products | Product names changed in April 2017 and August 2023; monthly counts for the large categories run smoothly through August 2023 after mapping. Draft, waiting for Griz's review |
+| 2026-12-12 | dbt has its own Python 3.12 environment and is pinned to 1.11 | dbt 1.11 fails on Python 3.14; 1.12 downloads an experimental add-on at install time |
+| 2026-12-12 | One set of SQL models for DuckDB and Athena | Local builds and CI are free and take seconds; the same SQL was checked in Athena |

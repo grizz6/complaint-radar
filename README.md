@@ -10,9 +10,18 @@ compared fairly.
 
 ## Status
 
-Phase 0 (environment, data acquisition, validation and profiling) is complete: five sources
-acquired and all 27 validation checks passing. See [docs/progress.md](docs/progress.md),
-[docs/data_profile.md](docs/data_profile.md) and [docs/architecture.md](docs/architecture.md).
+| Phase | What it delivers | Status |
+|---|---|---|
+| 0 | Five data sources acquired, validated and profiled | Done |
+| 1 | Daily pipeline on AWS (S3, Lambda, Glue, Athena) with cost and failure alerts | Live |
+| 2 | Tested SQL models in dbt: clean tables, company matching, size-adjusted results | In progress |
+| 3 | Tableau dashboard | Planned |
+| 4 | Complaint classifier: simple baseline against neural networks | Planned |
+| 5 | Statistical study of a complaint category change | Planned |
+| 6 | Public website with bank lookup and a live classifier demo | Planned |
+
+Details: [progress](docs/progress.md), [architecture](docs/architecture.md),
+[decisions](docs/decisions.md), [data profile](docs/data_profile.md).
 
 ## Data sources
 
@@ -40,6 +49,12 @@ uv run complaint-radar profile --all    # also writes local samples used by some
 uv run complaint-radar crosswalk
 ```
 
+To build and test the SQL models on the small samples in the repository:
+
+```bash
+cd dbt && mkdir -p target && DBT_DATA=samples uv run dbt build --profiles-dir .
+```
+
 Data files are never committed. Tests that need the local samples skip when they are absent.
 
 ## Project layout
@@ -50,6 +65,7 @@ Data files are never committed. Tests that need the local samples skip when they
 | `sources.yaml` | Registry of every data source, URL and acquisition method |
 | `data/` | Local data, never uploaded except small Parquet samples and the provenance record |
 | `infra/` | AWS infrastructure as code (CDK, Python), starting with the cost alarms |
+| `dbt/` | SQL models and their tests, with their own Python environment |
 | `docs/` | Progress log, data access log, data profile and decisions |
 
 ## Built with

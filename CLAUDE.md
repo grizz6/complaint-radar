@@ -84,7 +84,8 @@ Other git rules:
 
 ## 7. Engineering conventions
 
-- Python 3.14 (pinned in `.python-version`), managed with `uv`. Type hints everywhere, `logging` not `print`.
+- Python 3.14 (pinned in `.python-version`), managed with `uv`. `dbt/` has its own Python 3.12 environment,
+  because dbt's Athena adapter does not support 3.14 yet. Type hints everywhere, `logging` not `print`.
 - All source URLs live in `sources.yaml`; ingestion code reads them from there.
 - Be polite to government servers: about 1 request per second, descriptive User-Agent, retries with backoff,
   idempotent downloads (skip when the checksum matches).
