@@ -65,3 +65,56 @@ overrides:
   - {cfpb_company: "Global Lending Services LLC", action: exclude}
 
   # Left for later: T.S. Holdings and HW Holding, Inc (unclear what they are).
+
+# Companies that became one since November 2024. Both sides count as one company for the whole period,
+# complaints, deposits and loans alike, so a merger cannot look like a change in complaint rates.
+#
+# Banks: every absorbed bank above $5 billion in deposits, from the FDIC's merger records
+# (https://api.fdic.gov/banks/history, change code 223, checked 2026-12-12). Smaller ones are left out.
+# Mr. Cooper: https://www.sec.gov/Archives/edgar/data/1805284/000095014225002622/eh250684731_ex9901.htm
+mergers:
+  - {cfpb_company: "DISCOVER BANK", fdic_cert: 5649, into: "CAPITAL ONE FINANCIAL CORPORATION", effective: 2025-05-18}
+  - {cfpb_company: "Comerica", fdic_cert: 983, hmda_lei: 70WY0ID1N53Q4254VH70, into: "FIFTH THIRD FINANCIAL CORPORATION", effective: 2026-02-01}
+  - {cfpb_company: "CADENCE BANK", fdic_cert: 11813, hmda_lei: Q7C315HKI8VX0SSKBS64, into: "HUNTINGTON NATIONAL BANK, THE", effective: 2026-02-01}
+  - {cfpb_company: "VERITEX HOLDINGS, INC.", fdic_cert: 57665, into: "HUNTINGTON NATIONAL BANK, THE", effective: 2025-10-20}
+  - {cfpb_company: "WEBSTER BANK, NATIONAL ASSOCIATION", fdic_cert: 18221, hmda_lei: WV0OVGBTLUP1XIUJE722, into: "SANTANDER HOLDINGS USA, INC.", effective: 2026-08-20}
+  # Several banks are called FirstBank, so only this one's deposits are added, not a CFPB name.
+  - {fdic_cert: 18714, into: "PNC Bank N.A.", effective: 2026-06-18}
+  - {cfpb_company: "Mr. Cooper Group Inc.", hmda_lei: 549300LBCBNR1OT00651, into: "Rocket Mortgage, LLC", effective: 2025-10-01}
+
+# Comenity Bank files its own reports but the FDIC no longer marks it active. It is tied to Bread
+# Financial by the Comenity name it shares with the bank Griz confirmed, not by a merger record.
+also_owned:
+  - {fdic_cert: 27499, into: "Bread Financial Holdings, Inc."}
+
+# Short names for tables, the dashboard and the website.
+display_names:
+  "ALLY FINANCIAL INC.": Ally
+  "AMERICAN EXPRESS COMPANY": American Express
+  "BANK OF AMERICA, NATIONAL ASSOCIATION": Bank of America
+  "BARCLAYS BANK DELAWARE": Barclays US
+  "BMO BANK NATIONAL ASSOCIATION": BMO US
+  "Bread Financial Holdings, Inc.": Bread Financial
+  "CAPITAL ONE FINANCIAL CORPORATION": Capital One
+  "CITIBANK, N.A.": Citibank
+  "CITIZENS FINANCIAL GROUP, INC.": Citizens
+  "FIFTH THIRD FINANCIAL CORPORATION": Fifth Third
+  "Freedom Mortgage Company": Freedom Mortgage
+  "GOLDMAN SACHS BANK USA": Goldman Sachs
+  "HUNTINGTON NATIONAL BANK, THE": Huntington
+  "JPMORGAN CHASE & CO.": JPMorgan Chase
+  "M&T BANK CORPORATION": M&T Bank
+  "NAVY FEDERAL CREDIT UNION": Navy Federal
+  "Nelnet, Inc.": Nelnet
+  "Ocwen Financial Corporation": Ocwen
+  "PENNYMAC LOAN SERVICES, LLC.": PennyMac
+  "PNC Bank N.A.": PNC
+  "Rocket Mortgage, LLC": Rocket Mortgage (with Mr. Cooper)
+  "SANTANDER HOLDINGS USA, INC.": Santander US
+  "SOFI TECHNOLOGIES, INC.": SoFi
+  "SYNCHRONY FINANCIAL": Synchrony
+  "TD BANK US HOLDING COMPANY": TD Bank US
+  "TRUIST FINANCIAL CORPORATION": Truist
+  "U.S. BANCORP": U.S. Bank
+  "UNITED SERVICES AUTOMOBILE ASSOCIATION": USAA
+  "WELLS FARGO & COMPANY": Wells Fargo
