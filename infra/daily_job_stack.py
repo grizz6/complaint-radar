@@ -25,7 +25,7 @@ from storage_stack import BUCKET_PREFIX
 SOURCE_DIR = Path(__file__).resolve().parents[1] / "src" / "complaint_radar"
 FUNCTION_NAME = f"{PROJECT}-daily-refresh"
 MEMORY_MB = 3008
-DUCKDB_MEMORY = "2GB"
+DUCKDB_MEMORY = "1500MB"  # about half, leaving room for Python, uploads and file cache
 
 
 def build_package(out_dir: Path) -> Path:

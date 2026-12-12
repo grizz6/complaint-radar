@@ -50,4 +50,9 @@
   December 10 file it reproduced all 181 months of the Phase 0 data. On the December 12 file it updated 13 months:
   61,134 complaints added, 3,614 withdrawn and 32,147 company responses changed, ending at 19,836,189 rows, the
   same total the CFPB API reported that day. A third run found nothing new and stopped. Peak temporary disk was
-  6.5 GB. Not deployed yet: waiting for Griz's approval.
+  6.5 GB.
+- **Daily job deployed (2026-12-12):** the first run in AWS took 4 minutes 10 seconds and published all 181
+  months. Athena then showed 19,836,189 complaints, all with unique IDs, equal to the live CFPB API total. A
+  second run found nothing new. AWS reported 2,995 of 3,008 MB of memory used, so DuckDB's limit was lowered to
+  1.5 GB (local peak fell from 1.5 to 1.0 GB, same output) and each run now logs its own peak. That change is
+  not deployed yet.

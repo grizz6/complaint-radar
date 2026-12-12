@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import resource
 import shutil
 import tempfile
 import time
@@ -288,5 +289,7 @@ def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
             Path(tmp),
             memory_limit=os.environ["DUCKDB_MEMORY"],
         )
-    log.info("Summary: %s", json.dumps(summary))
+    # AWS's own "Max Memory Used" may include file cache, so log what the process itself needed.
+    peak_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024  # kilobytes on Linux
+    log.info("Process peak memory: %d MB. Summary: %s", peak_mb, json.dumps(summary))
     return summary
