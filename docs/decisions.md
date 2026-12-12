@@ -50,3 +50,5 @@
 | 2026-12-12 | Nelnet has no deposit rank and Ocwen has no mortgage rank | Their size figures do not describe the business the complaints are about. They stay in the table with the reason |
 | 2026-12-12 | Companies with fewer than 100 complaints in the period are shown but not ranked | Small counts swing too much |
 | 2026-12-12 | Percentages use `1e2`, not `100.0` | Athena treats `100.0` as a one-decimal number and would round the result |
+| 2026-12-12 | The daily Lambda runs the compiled dbt SQL itself, instead of dbt-athena building tables in Athena | The kickoff named dbt-athena. This way needs no new permissions, no AWS keys in GitHub and no Athena spend, and the results stay queryable in Athena. The models are still checked in Athena |
+| 2026-12-12 | Results are published only if every dbt data test passes, and rebuilt only when a source file or the SQL changes | Bad data cannot reach the dashboard, and quiet days cost nothing |
