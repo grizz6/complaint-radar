@@ -1,6 +1,6 @@
-# Architecture (Phase 1 and later): design only
+# Architecture (Phase 1 and later)
 
-Nothing here is deployed. Account setup steps and a priced monthly estimate are in `docs/aws_setup.md`. Before any deployment: estimate the monthly cost, show the estimate and the exact
+Only the AWS Budgets alarms are deployed (2026-12-12). Everything else here is design. Account setup steps and a priced monthly estimate are in `docs/aws_setup.md`. Before any further deployment: estimate the monthly cost, show the estimate and the exact
 `cdk diff`, and wait for Griz's approval.
 
 ## Daily pipeline
