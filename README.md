@@ -49,6 +49,7 @@ Data files are never committed. Tests that need the local samples skip when they
 | `src/complaint_radar/` | Ingestion, validation, profiling and company matching code |
 | `sources.yaml` | Registry of every data source, URL and acquisition method |
 | `data/` | Local data, never uploaded except small Parquet samples and the provenance record |
+| `infra/` | AWS infrastructure as code (CDK, Python), starting with the cost alarms |
 | `docs/` | Progress log, data access log, data profile and decisions |
 
 ## Built with

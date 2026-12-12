@@ -25,3 +25,8 @@
 | 2026-12-11 | Crosswalk normalization expands ASSN to ASSOCIATION | FDIC lists USAA's holding company as UNITED SERVICES AUTOMOBILE ASSN |
 | 2026-12-11 | State population from the ACS 5-year API (vintage 2024, B01003_001E) | The method named in the kickoff; official Census source with Puerto Rico included |
 | 2026-12-11 | HTTP request logging is silenced and Census errors are redacted | Census API URLs contain the key; it must never reach logs or the access log |
+| 2026-12-11 | Athena per-query scan cap of 1 GB | Griz's choice; at $5 per TB a capped query costs at most half a cent |
+| 2026-12-12 | AWS region `us-east-2` (Ohio) instead of `us-east-1` | AWS's managed policy limits this account's regional services to its project region; verified with read-only calls |
+| 2026-12-12 | Do not activate AWS "advanced features" | Irreversible, needs the paid plan, removes the spend limit, and nothing in the design needs it |
+| 2026-12-12 | Budget alarms exclude credits and refunds | Credits would offset every charge, so the alarms would stay silent until the credits ran out |
+| 2026-12-12 | The budget stack deploys without `cdk bootstrap` | Keeps the cost alarms ahead of every other resource; the stack uploads no files |

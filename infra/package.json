@@ -1,0 +1,8 @@
+{
+  "name": "complaint-radar-infra",
+  "private": true,
+  "description": "Pins the AWS CDK command-line tool for this project (no global install).",
+  "devDependencies": {
+    "aws-cdk": "2.1149.0"
+  }
+}

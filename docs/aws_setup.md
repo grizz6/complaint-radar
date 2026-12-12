@@ -3,17 +3,22 @@
 Everything on this page is done by Griz in her own browser and Terminal. No AI agent signs in to the AWS
 console, and no keys are ever pasted into a chat.
 
-## Step 1: Secure the root account (console, about 5 minutes)
+## Step 1: Know the account type (console, about 2 minutes)
 
-The root user is the email address the account was opened with. It should only be used for account-level
-tasks like these.
+This project uses AWS's simplified sign-up, where AWS creates a "project account" and manages its
+guardrails. That has three consequences, checked on 2026-12-12:
 
-1. Sign in at https://console.aws.amazon.com/ as the root user.
-2. **Change the root email** (the current one is a Webster address that closes around May 2027): open the
-   account menu in the top right, choose **Account**, click **Edit** next to the account name, email and
-   password, enter your Gmail address, and confirm the code AWS sends there.
-3. **Turn on MFA for root** if it is not on already: account menu, **Security credentials**,
-   **Assign MFA device**, and follow the prompts with an authenticator app or passkey.
+- **One region.** Regional services work only in the project's region, which is `us-east-2` (Ohio). The same
+  read-only calls succeed there and are denied by AWS's managed policy in `us-east-1`.
+- **No root email on the project account.** You sign in with the identity you signed up with, so protect that
+  login with two-factor sign-in.
+- **Free plan with an end date.** It ends on the date shown in the console, or earlier if the credits run out.
+  Upgrade to the paid plan before then to keep the pipeline running.
+
+"Advanced features" are not needed. Activating them cannot be undone, requires the paid plan, and removes the
+built-in spend limit. Sources:
+[activating advanced features](https://docs.aws.amazon.com/accounts/latest/reference/activate-advanced-features.html),
+[managed policies](https://docs.aws.amazon.com/accounts/latest/reference/scps-and-rcps-for-projects.html).
 
 ## Step 2: Install the AWS command-line tool (Terminal, about 2 minutes)
 
@@ -25,7 +30,7 @@ brew install awscli
 
 ## Step 3: Create the two project users (console, about 10 minutes)
 
-Still signed in as root, open **IAM** (search "IAM" in the top bar), then **Users**, **Create user**.
+In the console, open **IAM** (search "IAM" in the top bar), then **Users**, **Create user**.
 
 | User | Used for | Permissions |
 |---|---|---|
@@ -37,7 +42,7 @@ choose **Security credentials**, **Create access key**, **Command Line Interface
 for the next step.
 
 Then save the keys on your laptop. Each command asks four questions: paste the access key ID, paste the
-secret access key, type `us-east-1`, and type `json`.
+secret access key, type `us-east-2`, and type `json`.
 
 ```bash
 aws configure --profile complaint-radar
@@ -60,12 +65,12 @@ committed.
 
 | Decision | Recommendation | Why |
 |---|---|---|
-| Region | `us-east-1` (Northern Virginia) | Usually among the cheapest regions, has every service we need, and AWS billing metrics are published there |
-| Athena per-query scan cap | 250 MB | The full complaints table is about 150 MB, so one full scan fits with room to grow; at $5 per TB the cap limits any single query to about $0.00125 |
+| Region | `us-east-2` (Ohio) | The only region where this account can run the services we need; list prices match `us-east-1` |
+| Athena per-query scan cap | 1 GB (Griz, 2026-12-11) | Room for growth and for wider tables; at $5 per TB scanned, one query costs at most half a cent. The full complaints table is about 150 MB, so typical queries stay far below the cap |
 
 ## Expected monthly cost
 
-Prices are from the official AWS price list for `us-east-1` (files published 2026-12-01 to 2026-12-11).
+Prices are from the official AWS price list for `us-east-2`, checked 2026-12-12.
 Usage numbers are estimates for one daily run and are listed so they can be checked.
 
 | Service | Price (list) | Expected usage | Estimated cost |
@@ -75,10 +80,22 @@ Usage numbers are estimates for one daily run and are listed so they can be chec
 | Lambda (ARM) | $0.0000133334 per GB-second, $0.20 per million requests | 30 runs of about 2 minutes at 1 GB | about $0.05 |
 | EventBridge Scheduler | first 14 million scheduled invocations free | 30 a month | $0 |
 | Glue Data Catalog | free tier, then $1 per 100,000 objects | a few hundred tables and partitions | $0 |
-| Athena | $5.00 per TB scanned | capped at 250 MB per query | at most about $0.25 for 200 queries |
+| Athena | $5.00 per TB scanned | 200 queries of about 150 MB each; capped at 1 GB per query | about $0.15 (at most $1.00 if every query hit the cap) |
 | SNS email alerts | first 1,000 email notifications free | a few | $0 |
 | CloudWatch alarm | $0.10 per alarm-month | 1 failure alarm | $0.10 (may be covered by the free tier) |
-| AWS Budgets | not in the price list; pricing page could not be read automatically | 2 budgets | to be confirmed before deploying |
+| AWS Budgets | budgets and their notifications are free of charge ([pricing page](https://aws.amazon.com/aws-cost-management/aws-budgets/pricing/)) | 2 budgets | $0 |
 
 **Estimate: well under $1 a month.** Budget alarms at $1 and $5 are deployed first, before anything else.
 A full estimate and the exact `cdk diff` are shown before every deployment.
+
+## Budget alarms
+
+The code is in `infra/`. Each budget emails the address in `ALERT_EMAIL` (set in `.env`) when actual or forecast
+spend passes its limit. Credits are excluded, so the alarms measure real usage even while credits pay for it.
+AWS updates billing data about once a day, so an alert can arrive up to a day or so late.
+
+This installs the CDK tool inside the project, then previews the change without creating anything:
+
+```bash
+cd infra && npm ci && npx cdk diff --method=template --profile complaint-radar
+```
