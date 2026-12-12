@@ -33,6 +33,7 @@ class Settings:
     """Runtime settings read from the environment (and an optional .env file)."""
 
     census_api_key: str | None = None
+    alert_email: str | None = None
     min_request_interval_s: float = 1.0
 
 
@@ -58,7 +59,7 @@ def load_settings(env_file: Path | None = None) -> Settings:
         value = os.environ.get(key) or file_values.get(key)
         return value or None
 
-    return Settings(census_api_key=get("CENSUS_API_KEY"))
+    return Settings(census_api_key=get("CENSUS_API_KEY"), alert_email=get("ALERT_EMAIL"))
 
 
 @lru_cache(maxsize=1)
