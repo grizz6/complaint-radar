@@ -34,3 +34,6 @@ infra/build/
 dbt/target/
 dbt/logs/
 dbt/.user.yml
+
+# Log written by the Tableau data file tool.
+hyperd.log
