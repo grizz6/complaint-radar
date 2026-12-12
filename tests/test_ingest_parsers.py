@@ -2,7 +2,8 @@ from datetime import date
 
 import duckdb
 
-from complaint_radar.ingest.cfpb_complaints import csv_to_parquet, snake_case
+from complaint_radar.complaints_sql import snake_case
+from complaint_radar.ingest.cfpb_complaints import csv_to_parquet
 from complaint_radar.ingest.cfpb_narratives import export_number
 from complaint_radar.ingest.common import find_links
 from complaint_radar.ingest.fdic import quarter_ends

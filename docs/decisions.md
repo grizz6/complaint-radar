@@ -34,3 +34,8 @@
 | 2026-12-12 | CloudFormation deploys with a project-only policy instead of CDK's default `AdministratorAccess` | Least privilege; extended only when a later step adds a service |
 | 2026-12-12 | The data bucket is retained and the storage stack has termination protection | A mistaken delete cannot destroy the data |
 | 2026-12-12 | Only four tables in the catalog for now (complaints, FDIC institutions, HMDA lender volumes, state population) | These are what size-adjusted comparisons need; others are added when a model uses them |
+| 2026-12-12 | The daily job reads the full bulk file instead of the last 7 days from the API | Measured: in two days the CFPB added 11,517 complaints to dates already more than a week old, and 28% of responses were still open at 45 to 59 days. The API also caps exports at 100,000 rows and 2 a minute |
+| 2026-12-12 | Replace only months whose fingerprint changed, one Parquet file per month | Each month is swapped in a single request, so readers never see a half-written month; unchanged months cost nothing |
+| 2026-12-12 | Save the state file last and never write after a failed check | A run that fails part way is repaired by the next run |
+| 2026-12-12 | Do not keep the daily ZIP in S3; removed the unused `raw/` archive rule | It would add about 11 GB a month of data the CFPB already publishes |
+| 2026-12-12 | Permissions boundary on every project role | Deployments can create roles but cannot grant them more than the boundary allows |

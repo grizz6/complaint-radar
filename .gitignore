@@ -28,3 +28,4 @@ logs/
 # AWS CDK tool and its generated blueprints (they contain the alert email).
 infra/node_modules/
 infra/cdk.out/
+infra/build/

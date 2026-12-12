@@ -46,3 +46,8 @@
   count and total size as the local files. Seven queries run in both Athena and local DuckDB gave identical
   results, including all 181 months of complaints separately (19,778,669 complaints, 4,197 banks, 624
   lender-years, 52 state rows including DC and Puerto Rico). Together they scanned 126.3 MB.
+- **Daily job (2026-12-12):** written and tested locally with AWS-sized limits (2 threads, 2 GB for DuckDB). On the
+  December 10 file it reproduced all 181 months of the Phase 0 data. On the December 12 file it updated 13 months:
+  61,134 complaints added, 3,614 withdrawn and 32,147 company responses changed, ending at 19,836,189 rows, the
+  same total the CFPB API reported that day. A third run found nothing new and stopped. Peak temporary disk was
+  6.5 GB. Not deployed yet: waiting for Griz's approval.

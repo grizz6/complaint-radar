@@ -97,16 +97,6 @@ class StorageStack(cdk.Stack):
             removal_policy=cdk.RemovalPolicy.RETAIN,
             lifecycle_rules=[
                 s3.LifecycleRule(
-                    id="archive-raw",
-                    prefix="raw/",
-                    transitions=[
-                        s3.Transition(
-                            storage_class=s3.StorageClass.GLACIER_INSTANT_RETRIEVAL,
-                            transition_after=cdk.Duration.days(30),
-                        )
-                    ],
-                ),
-                s3.LifecycleRule(
                     id="expire-query-results",
                     prefix="athena-results/",
                     expiration=cdk.Duration.days(7),
