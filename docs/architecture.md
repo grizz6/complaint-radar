@@ -1,6 +1,6 @@
 # Architecture (Phase 1 and later)
 
-Deployed on 2026-12-12: the AWS Budgets alarms, the S3 data bucket, the Glue catalog and the Athena workgroup. The daily Lambda, its schedule and the failure alerts are still design. Account setup steps and a priced monthly estimate are in `docs/aws_setup.md`. Before any further deployment: estimate the monthly cost, show the estimate and the exact
+Deployed on 2026-12-12: the AWS Budgets alarms, the S3 data bucket, the Glue catalog and the Athena workgroup. The daily Lambda, its schedule and the failure alerts are written and tested, not deployed yet. Account setup steps and a priced monthly estimate are in `docs/aws_setup.md`. Before any further deployment: estimate the monthly cost, show the estimate and the exact
 `cdk diff`, and wait for Griz's approval.
 
 ## Daily pipeline
@@ -9,15 +9,15 @@ Deployed on 2026-12-12: the AWS Budgets alarms, the S3 data bucket, the Glue cat
 flowchart LR
     subgraph AWS["AWS account (profile: complaint-radar)"]
         B["AWS Budgets alarms<br/>$1 and $5, actual and forecast<br/>(created first)"]
-        S["EventBridge Scheduler<br/>daily, 1 schedule"] --> L["Lambda (Python, no VPC)<br/>incremental CFPB pull"]
-        L -->|"raw JSON/CSV"| R[("S3 raw/<br/>lifecycle: Glacier IR after 30 days")]
+        S["EventBridge Scheduler<br/>daily, 1 schedule"] --> L["Lambda (Python, DuckDB, no VPC)<br/>replaces changed months"]
+        L <-->|"month fingerprints"| R[("S3 state/")]
         L -->|"partitioned Parquet<br/>year=/month="| P[("S3 processed/")]
-        L -->|"failure"| N["SNS topic<br/>email alert"]
+        L -->|"errors, run count"| W["CloudWatch alarms"] --> N["SNS topic<br/>email alert"]
         P --> G["Glue Data Catalog<br/>tables and partitions"]
         G --> A["Athena workgroup<br/>per-query scan cap"]
         A --> Q[("S3 athena-results/<br/>expire after 7 days")]
     end
-    CFPB["CFPB search API"] --> L
+    CFPB["CFPB daily bulk file<br/>(about 378 MB ZIP)"] --> L
     A --> DBT["dbt-athena models<br/>(Phase 2, run from CI or laptop)"]
     DBT --> T["Tableau Public extract<br/>(Phase 3)"]
 ```
@@ -26,16 +26,17 @@ flowchart LR
 
 | Component | Choice | Why |
 |---|---|---|
-| Storage | One S3 bucket with `raw/`, `processed/`, `athena-results/` prefixes | Cheapest durable storage; lifecycle rules keep raw and query results from growing |
-| Lifecycle | `raw/` to Glacier Instant Retrieval after 30 days; `athena-results/` expire after 7 days | Raw files are rarely reread; query results are disposable |
-| Compute | One Python Lambda, no VPC | No NAT gateway and no hourly charge; the daily pull is small |
+| Storage | One S3 bucket with `processed/`, `state/`, `athena-results/` prefixes | Cheapest durable storage; a lifecycle rule keeps query results from growing |
+| Lifecycle | `athena-results/` expire after 7 days | Query results are disposable. The daily ZIP is not stored: it would add about 11 GB a month |
+| Compute | One Python Lambda, no VPC | No NAT gateway and no hourly charge; DuckDB processes the full file within 3 GB of memory and 10 GB of temporary disk |
 | Schedule | EventBridge Scheduler, once a day | Free tier covers it |
-| Incremental logic | Request complaints received since the latest stored date minus 7 days, then upsert by complaint ID | Captures late updates to company responses |
+| Incremental logic | Read the CFPB's full daily file, fingerprint every month, and replace only the months that changed | Captures late complaints, response updates and withdrawals of any age. See the decision log for the measurements behind this |
+| Data checks | Reject the file if columns change, IDs repeat, dates are missing or stale, a month disappears, or rows drop by more than 1% | A bad source file never reaches the published table |
 | Catalog and query | Glue Data Catalog tables, Athena workgroup with a bytes-scanned-per-query limit | Pay per query; the cap prevents a runaway scan |
 | Partitions | Partition projection on `year` and `month` | Athena derives the month folders from a rule, so there is no crawler or per-month catalog update |
-| Alerts | SNS email on Lambda errors (CloudWatch alarm on the Errors metric) | Free at this volume |
+| Alerts | SNS email from two CloudWatch alarms: a run failed, or no run for two days | The second alarm catches a schedule that silently stops |
 | Cost guardrails | AWS Budgets alarms at $1 and $5, actual and forecast, deployed before any other stack | Early warning against the $0 target |
-| Security | Least-privilege IAM role per function, bucket blocks public access, tags `project=complaint-radar` on everything | Standard practice and easy cost attribution |
+| Security | Least-privilege IAM role per function, capped by a permissions boundary that deployments cannot remove, bucket blocks public access, tags `project=complaint-radar` on everything | Standard practice and easy cost attribution |
 | Infrastructure as code | AWS CDK (Python) under `infra/` | Repeatable and reviewable with `cdk diff` |
 
 ## Not used (cost rules)

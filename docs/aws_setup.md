@@ -75,17 +75,17 @@ Usage numbers are estimates for one daily run and are listed so they can be chec
 
 | Service | Price (list) | Expected usage | Estimated cost |
 |---|---|---|---|
-| S3 storage (Standard) | $0.023 per GB-month | about 2 GB | about $0.05 |
+| S3 storage (Standard) | $0.023 per GB-month | under 1 GB | under $0.03 |
 | S3 requests | $0.005 per 1,000 writes, $0.004 per 10,000 reads | a few thousand a month | under $0.05 |
-| Lambda (ARM) | $0.0000133334 per GB-second, $0.20 per million requests | 30 runs of about 2 minutes at 1 GB | about $0.05 |
+| Lambda (ARM) | $0.0000133334 per GB-second, $0.20 per million requests | 30 runs of up to 4 minutes at 3 GB, with 10 GB of temporary disk | at most about $0.30 |
 | EventBridge Scheduler | first 14 million scheduled invocations free | 30 a month | $0 |
 | Glue Data Catalog | free tier, then $1 per 100,000 objects | a few hundred tables and partitions | $0 |
 | Athena | $5.00 per TB scanned | 200 queries of about 150 MB each; capped at 1 GB per query | about $0.15 (at most $1.00 if every query hit the cap) |
 | SNS email alerts | first 1,000 email notifications free | a few | $0 |
-| CloudWatch alarm | $0.10 per alarm-month | 1 failure alarm | $0.10 (may be covered by the free tier) |
+| CloudWatch alarms | $0.10 per alarm-month | 2 alarms | $0.20 (may be covered by the free tier) |
 | AWS Budgets | budgets and their notifications are free of charge ([pricing page](https://aws.amazon.com/aws-cost-management/aws-budgets/pricing/)) | 2 budgets | $0 |
 
-**Estimate: well under $1 a month.** Budget alarms at $1 and $5 are deployed first, before anything else.
+**Estimate: under $1 a month.** Budget alarms at $1 and $5 are deployed first, before anything else.
 A full estimate and the exact `cdk diff` are shown before every deployment.
 
 ## Budget alarms
@@ -104,10 +104,11 @@ cd infra && npm ci && npx cdk diff --method=template --profile complaint-radar
 
 | Piece | What it does |
 |---|---|
-| S3 bucket | Private and encrypted, HTTPS only. `raw/` moves to cheaper archive storage after 30 days, `athena-results/` is deleted after 7 days, `processed/` is kept |
+| S3 bucket | Private and encrypted, HTTPS only. `athena-results/` is deleted after 7 days, `processed/` and `state/` are kept |
 | Glue database `complaint_radar` | Table definitions for complaints, FDIC institutions, HMDA lender volumes and state population |
 | Athena workgroup `complaint-radar` | Stops any query that would scan more than 1 GB |
-| Policy `complaint-radar-cdk-execution` | Limits what CloudFormation may change to the three pieces above, in place of CDK's default administrator access |
+| Policy `complaint-radar-cdk-execution` | Limits what CloudFormation may change to this project's resources, in place of CDK's default administrator access |
+| Policy `complaint-radar-boundary` | The most any role created for this project may do |
 
 **Deploy order.** The policy goes first, because the one-time CDK setup uses it. Run from `infra/`, with
 `ACCOUNT` set to the AWS account number:
@@ -133,3 +134,18 @@ aws s3 cp data/processed/census/state_population.parquet $DEST/state_population/
 **Removing it.** The storage stack has deletion protection, and the bucket is kept even if the stack is deleted,
 so a mistake cannot destroy the data. To stop completely: turn off the protection, run `cdk destroy`, then empty
 and delete the bucket in the S3 console.
+
+## Daily job
+
+`ComplaintRadarDailyJob` runs at 11:30 UTC, after the CFPB rebuilds its file (around 10:15 UTC). Deploy it after
+`ComplaintRadarAccess`, which must be updated first because it holds the new permissions:
+
+```bash
+npx cdk deploy ComplaintRadarAccess ComplaintRadarStorage ComplaintRadarDailyJob --profile complaint-radar
+```
+
+AWS then emails a link that must be clicked once to confirm the failure alerts. To run the job by hand:
+
+```bash
+aws lambda invoke --function-name complaint-radar-daily-refresh --cli-read-timeout 900 --profile complaint-radar /dev/stdout
+```
