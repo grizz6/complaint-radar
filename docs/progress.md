@@ -72,3 +72,9 @@
 - **Category history:** 21 published product names map to 11 categories. The kickoff expected a 2026 category
   update, which Phase 5 was planned around. The data shows only one change in 2026: a new issue, "Debanking",
   first seen on 2026-10-29 with 56 complaints by 2026-12-10. The last broad change was in August 2023.
+- **Company rankings (2026-12-12):** size, monthly, ranking, response and state models for 29 companies (30 approved
+  matches, with Discover folded into Capital One). Comparing November 2025 to October 2026 with the year before.
+  All 49 dbt checks pass. A separate calculation from the raw files matched all 71 ranking rows, and the same SQL
+  ran in Athena with every company, state and product present.
+- **What the CFPB data cannot answer:** it records whether a company replied on time, not how many days it took.
+  27 of the 29 companies answered at least 99% on time, so this separates companies only at the bottom.

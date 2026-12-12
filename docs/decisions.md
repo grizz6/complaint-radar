@@ -41,6 +41,12 @@
 | 2026-12-12 | Permissions boundary on every project role | Deployments can create roles but cannot grant them more than the boundary allows |
 | 2026-12-12 | The laptop key loses administrator rights after setup; cost alarms and access policies stay outside its reach | A leaked key could not create expensive resources, widen its own access, or silence the warnings |
 | 2026-12-12 | Phase 6 becomes a public website instead of the RAG demo | Griz's choice; it brings the data, dashboard and classifier together and is hosted outside AWS so it outlives the Free plan |
-| 2026-12-12 | Every historical product name maps to the CFPB's current 11 products | Product names changed in April 2017 and August 2023; monthly counts for the large categories run smoothly through August 2023 after mapping. Draft, waiting for Griz's review |
+| 2026-12-12 | Every historical product name maps to the CFPB's current 11 products | Product names changed in April 2017 and August 2023; monthly counts for the large categories run smoothly through August 2023 after mapping. Approved by Griz |
 | 2026-12-12 | dbt has its own Python 3.12 environment and is pinned to 1.11 | dbt 1.11 fails on Python 3.14; 1.12 downloads an experimental add-on at install time |
 | 2026-12-12 | One set of SQL models for DuckDB and Athena | Local builds and CI are free and take seconds; the same SQL was checked in Athena |
+| 2026-12-12 | Merged companies count as one for the whole comparison, complaints, deposits and loans alike | Otherwise Discover joining Capital One, or Mr. Cooper joining Rocket, looks like a change in complaint rates. Bank mergers come from FDIC records, for absorbed banks above $5 billion in deposits |
+| 2026-12-12 | Compare the latest 12 complete months with the 12 before; a month is complete 30 days after it ends | Complaints keep arriving for weeks, so recent months always look better than they are |
+| 2026-12-12 | Three size measures: all complaints per $1 billion in deposits, checking and savings complaints per $1 billion in deposits, mortgage complaints per 1,000 loans originated | The first is the headline but mixes business types; the other two compare like with like |
+| 2026-12-12 | Nelnet has no deposit rank and Ocwen has no mortgage rank | Their size figures do not describe the business the complaints are about. They stay in the table with the reason |
+| 2026-12-12 | Companies with fewer than 100 complaints in the period are shown but not ranked | Small counts swing too much |
+| 2026-12-12 | Percentages use `1e2`, not `100.0` | Athena treats `100.0` as a one-decimal number and would round the result |
