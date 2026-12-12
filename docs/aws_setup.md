@@ -99,3 +99,26 @@ This installs the CDK tool inside the project, then previews the change without 
 ```bash
 cd infra && npm ci && npx cdk diff --method=template --profile complaint-radar
 ```
+
+## Storage and queries
+
+| Piece | What it does |
+|---|---|
+| S3 bucket | Private and encrypted, HTTPS only. `raw/` moves to cheaper archive storage after 30 days, `athena-results/` is deleted after 7 days, `processed/` is kept |
+| Glue database `complaint_radar` | Table definitions for complaints, FDIC institutions, HMDA lender volumes and state population |
+| Athena workgroup `complaint-radar` | Stops any query that would scan more than 1 GB |
+| Policy `complaint-radar-cdk-execution` | Limits what CloudFormation may change to the three pieces above, in place of CDK's default administrator access |
+
+**Deploy order.** The policy goes first, because the one-time CDK setup uses it. Run from `infra/`, with
+`ACCOUNT` set to the AWS account number:
+
+```bash
+npx cdk deploy ComplaintRadarAccess --profile complaint-radar
+npx cdk bootstrap aws://$ACCOUNT/us-east-2 --profile complaint-radar --termination-protection \
+  --cloudformation-execution-policies arn:aws:iam::$ACCOUNT:policy/complaint-radar-cdk-execution
+npx cdk deploy ComplaintRadarStorage --profile complaint-radar
+```
+
+**Removing it.** The storage stack has deletion protection, and the bucket is kept even if the stack is deleted,
+so a mistake cannot destroy the data. To stop completely: turn off the protection, run `cdk destroy`, then empty
+and delete the bucket in the S3 console.

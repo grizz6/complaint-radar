@@ -30,3 +30,7 @@
 | 2026-12-12 | Do not activate AWS "advanced features" | Irreversible, needs the paid plan, removes the spend limit, and nothing in the design needs it |
 | 2026-12-12 | Budget alarms exclude credits and refunds | Credits would offset every charge, so the alarms would stay silent until the credits ran out |
 | 2026-12-12 | The budget stack deploys without `cdk bootstrap` | Keeps the cost alarms ahead of every other resource; the stack uploads no files |
+| 2026-12-12 | Athena partition projection instead of a Glue crawler or per-month partition updates | New months are queryable as soon as files arrive, and there is nothing extra to run or pay for |
+| 2026-12-12 | CloudFormation deploys with a project-only policy instead of CDK's default `AdministratorAccess` | Least privilege; extended only when a later step adds a service |
+| 2026-12-12 | The data bucket is retained and the storage stack has termination protection | A mistaken delete cannot destroy the data |
+| 2026-12-12 | Only four tables in the catalog for now (complaints, FDIC institutions, HMDA lender volumes, state population) | These are what size-adjusted comparisons need; others are added when a model uses them |

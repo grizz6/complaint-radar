@@ -32,6 +32,7 @@ flowchart LR
 | Schedule | EventBridge Scheduler, once a day | Free tier covers it |
 | Incremental logic | Request complaints received since the latest stored date minus 7 days, then upsert by complaint ID | Captures late updates to company responses |
 | Catalog and query | Glue Data Catalog tables, Athena workgroup with a bytes-scanned-per-query limit | Pay per query; the cap prevents a runaway scan |
+| Partitions | Partition projection on `year` and `month` | Athena derives the month folders from a rule, so there is no crawler or per-month catalog update |
 | Alerts | SNS email on Lambda errors (CloudWatch alarm on the Errors metric) | Free at this volume |
 | Cost guardrails | AWS Budgets alarms at $1 and $5, actual and forecast, deployed before any other stack | Early warning against the $0 target |
 | Security | Least-privilege IAM role per function, bucket blocks public access, tags `project=complaint-radar` on everything | Standard practice and easy cost attribution |

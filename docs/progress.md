@@ -38,3 +38,6 @@
   Deployed
   the same day with Griz's approval and read back from AWS: both limits, all four email alerts and the
   credit exclusion match the code.
+- **Storage and queries (2026-12-12):** data bucket, Glue catalog (4 tables), Athena workgroup with the 1 GB cap
+  and a limited deployment policy are written, tested and previewed. Not deployed yet: waiting for Griz's
+  approval.
