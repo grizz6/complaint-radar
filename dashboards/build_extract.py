@@ -2,10 +2,10 @@
 # requires-python = ">=3.12"
 # dependencies = ["tableauhyperapi>=0.0.27579"]
 # ///
-"""Turn the published result tables into one Tableau data file, with readable names.
+"""Turn the published result tables into Tableau data files, with readable names.
 
 Reads data/tableau/mart_*.parquet (copied from the S3 bucket) and writes
-data/tableau/complaint_radar.hyper. Run with: uv run dashboards/build_extract.py
+one .hyper file per table next to them. Run with: uv run dashboards/build_extract.py
 """
 
 from __future__ import annotations
@@ -15,7 +15,6 @@ from pathlib import Path
 from tableauhyperapi import Connection, CreateMode, HyperProcess, Telemetry, escape_string_literal
 
 DATA = Path(__file__).resolve().parents[1] / "data" / "tableau"
-OUTPUT = DATA / "complaint_radar.hyper"
 
 TABLES = {
     "Company rankings": (
@@ -78,18 +77,18 @@ TABLES = {
 
 
 def main() -> None:
-    with (
-        HyperProcess(Telemetry.DO_NOT_SEND_USAGE_DATA_TO_TABLEAU) as hyper,
-        Connection(hyper.endpoint, OUTPUT, CreateMode.CREATE_AND_REPLACE) as connection,
-    ):
+    with HyperProcess(Telemetry.DO_NOT_SEND_USAGE_DATA_TO_TABLEAU) as hyper:
         for table, (source, columns) in TABLES.items():
-            path = escape_string_literal(str(DATA / f"{source}.parquet"))
-            connection.execute_command(
-                f'CREATE TABLE "{table}" AS (SELECT {columns} FROM external({path}))'
-            )
-            rows, complaints = connection.execute_list_query(
-                f'SELECT count(*), sum("Complaints") FROM "{table}"'
-            )[0]
+            output = DATA / f"{table}.hyper"
+            with Connection(hyper.endpoint, output, CreateMode.CREATE_AND_REPLACE) as connection:
+                path = escape_string_literal(str(DATA / f"{source}.parquet"))
+                connection.execute_command('CREATE SCHEMA "Extract"')
+                connection.execute_command(
+                    f'CREATE TABLE "Extract"."Extract" AS (SELECT {columns} FROM external({path}))'
+                )
+                rows, complaints = connection.execute_list_query(
+                    'SELECT count(*), sum("Complaints") FROM "Extract"."Extract"'
+                )[0]
             print(f"{table}: {rows:,} rows, {complaints:,} complaints")
 
 
