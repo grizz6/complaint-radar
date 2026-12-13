@@ -65,7 +65,7 @@ def test_every_role_carries_the_boundary(job: Template) -> None:
     assert all(BOUNDARY_POLICY in str(r["Properties"]["PermissionsBoundary"]) for r in roles)
 
 
-def test_job_can_only_write_complaints_and_its_state(job: Template) -> None:
+def test_job_can_only_write_its_own_tables_and_state(job: Template) -> None:
     job.has_resource_properties(
         "AWS::IAM::Policy",
         {
@@ -74,10 +74,12 @@ def test_job_can_only_write_complaints_and_its_state(job: Template) -> None:
                     [
                         Match.object_like(
                             {
-                                "Sid": "WriteComplaints",
+                                "Sid": "WriteTablesAndState",
                                 "Resource": [
                                     "arn:aws:s3:::complaint-radar-data-111111111111-us-east-2/"
                                     "processed/complaints/*",
+                                    "arn:aws:s3:::complaint-radar-data-111111111111-us-east-2/"
+                                    "processed/mart_*",
                                     "arn:aws:s3:::complaint-radar-data-111111111111-us-east-2/"
                                     "state/*",
                                 ],

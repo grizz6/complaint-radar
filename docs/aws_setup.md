@@ -105,7 +105,7 @@ cd infra && npm ci && npx cdk diff --method=template --profile complaint-radar
 | Piece | What it does |
 |---|---|
 | S3 bucket | Private and encrypted, HTTPS only. `athena-results/` is deleted after 7 days, `processed/` and `state/` are kept |
-| Glue database `complaint_radar` | Table definitions for complaints, FDIC institutions, HMDA lender volumes and state population |
+| Glue database `complaint_radar` | Table definitions for complaints, FDIC institutions, HMDA lender volumes, state population and the four result tables |
 | Athena workgroup `complaint-radar` | Stops any query that would scan more than 1 GB |
 | Policy `complaint-radar-cdk-execution` | Limits what CloudFormation may change to this project's resources, in place of CDK's default administrator access |
 | Policy `complaint-radar-boundary` | The most any role created for this project may do |
@@ -129,6 +129,8 @@ aws s3 sync data/processed/cfpb_complaints $DEST/complaints --exclude "*" --incl
 aws s3 cp data/processed/fdic/institutions.parquet $DEST/fdic_institutions/ --profile complaint-radar
 aws s3 cp data/processed/hmda/lender_volumes.parquet $DEST/hmda_lender_volumes/ --profile complaint-radar
 aws s3 cp data/processed/census/state_population.parquet $DEST/state_population/ --profile complaint-radar
+aws s3 cp data/processed/fdic/financials.parquet $DEST/fdic_financials/ --profile complaint-radar
+aws s3 cp data/processed/company_members/company_members.parquet $DEST/company_members/ --profile complaint-radar
 ```
 
 **Removing it.** The storage stack has deletion protection, and the bucket is kept even if the stack is deleted,

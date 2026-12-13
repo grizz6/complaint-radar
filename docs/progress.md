@@ -78,3 +78,8 @@
   ran in Athena with every company, state and product present.
 - **What the CFPB data cannot answer:** it records whether a company replied on time, not how many days it took.
   27 of the 29 companies answered at least 99% on time, so this separates companies only at the bottom.
+- **Daily results (2026-12-12):** the daily job gained a second step that rebuilds the four result tables with the
+  compiled dbt SQL and runs all 31 data tests before publishing. On the full data with AWS-sized limits it took
+  4.8 seconds, peaked at 1.4 GB, and matched the dbt build row for row. Deployed the same day with the limited
+  deployer key. The first run in AWS took 14 seconds with a 1.0 GB peak; every company has the same rank as in
+  the local build, and the complaint counts checked equal a fresh count in Athena.

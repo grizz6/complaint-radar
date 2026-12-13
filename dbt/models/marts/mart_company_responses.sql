@@ -3,8 +3,8 @@
 
 select
     complaints.company,
-    sum(complaints.complaints) as complaints,
-    sum(complaints.closed_complaints) as closed_complaints,
+    cast(sum(complaints.complaints) as bigint) as complaints,
+    cast(sum(complaints.closed_complaints) as bigint) as closed_complaints,
     round(
         1e2 * sum(complaints.closed_on_time) / nullif(sum(complaints.closed_complaints), 0), 2
     ) as on_time_pct,

@@ -24,10 +24,10 @@ select
     monthly.month_received,
     monthly.product_category,
     monthly.complaints,
-    monthly.closed_complaints,
-    monthly.closed_on_time,
-    monthly.closed_with_relief,
-    quarters.deposits_usd
+    cast(monthly.closed_complaints as bigint) as closed_complaints,
+    cast(monthly.closed_on_time as bigint) as closed_on_time,
+    cast(monthly.closed_with_relief as bigint) as closed_with_relief,
+    cast(quarters.deposits_usd as bigint) as deposits_usd
 from monthly
 left join quarters
     on monthly.company = quarters.company
