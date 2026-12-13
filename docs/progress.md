@@ -94,5 +94,6 @@
 - **Dashboard (2026-12-13):** four pages and 15 charts built in Tableau Desktop through Tableau's official MCP server.
   The numbers behind every chart were read back and compared with the result tables under four combinations of the
   switches, with no differences. The first comparison was discarded: Tableau returns old numbers for a chart that is
-  not open, so the check now opens each chart first. The workbook is saved locally and is not published yet. See the
-  [dashboard guide](dashboard.md).
+  not open, so the check now opens each chart first. See the [dashboard guide](dashboard.md).
+- **Published (2026-12-13):** Griz published the dashboard on [Tableau Public](https://public.tableau.com/app/profile/grishma.gajurel2394/viz/ComplaintRadar_17972048001850/Companyranking).
+  All four published pages show the same figures, and switching the measure updates the ranking page.
