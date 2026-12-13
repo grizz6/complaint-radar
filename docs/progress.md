@@ -83,3 +83,16 @@
   4.8 seconds, peaked at 1.4 GB, and matched the dbt build row for row. Deployed the same day with the limited
   deployer key. The first run in AWS took 14 seconds with a 1.0 GB peak; every company has the same rank as in
   the local build, and the complaint counts checked equal a fresh count in Athena.
+- **First automatic run (2026-12-13):** the scheduled 11:30 UTC run finished in 66 seconds. It updated 6 months, ending
+  at 19,846,527 complaints (10,338 more), rebuilt the results and passed all 31 tests. The job itself peaked at
+  973 MB; AWS reported 2,996 MB because it also counts memory used to cache files.
+
+## Phase 3
+
+- **Data files (2026-12-13):** the four result tables become four Tableau data files with readable names. Row counts
+  and complaint totals match the result tables.
+- **Dashboard (2026-12-13):** four pages and 15 charts built in Tableau Desktop through Tableau's official MCP server.
+  The numbers behind every chart were read back and compared with the result tables under four combinations of the
+  switches, with no differences. The first comparison was discarded: Tableau returns old numbers for a chart that is
+  not open, so the check now opens each chart first. The workbook is saved locally and is not published yet. See the
+  [dashboard guide](dashboard.md).

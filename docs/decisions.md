@@ -52,3 +52,6 @@
 | 2026-12-12 | Percentages use `1e2`, not `100.0` | Athena treats `100.0` as a one-decimal number and would round the result |
 | 2026-12-12 | The daily Lambda runs the compiled dbt SQL itself, instead of dbt-athena building tables in Athena | The kickoff named dbt-athena. This way needs no new permissions, no AWS keys in GitHub and no Athena spend, and the results stay queryable in Athena. The models are still checked in Athena |
 | 2026-12-12 | Results are published only if every dbt data test passes, and rebuilt only when a source file or the SQL changes | Bad data cannot reach the dashboard, and quiet days cost nothing |
+| 2026-12-13 | The dashboard reads local data files, not Athena | Tableau Public accepts data files only, and a published snapshot costs nothing to view |
+| 2026-12-13 | Credit reporting is left out of the state map at first | It is 91% of the last 12 months of complaints and hides every other product; a switch adds it back |
+| 2026-12-13 | The workbook stays out of the repository | It is a binary file that embeds the data; the published dashboard will be the public copy |
