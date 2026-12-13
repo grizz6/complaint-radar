@@ -1,6 +1,7 @@
 # Dashboard guide
 
-The Tableau dashboard has four pages. This guide explains what each chart answers, how its number is
+The [Tableau dashboard](https://public.tableau.com/app/profile/grishma.gajurel2394/viz/ComplaintRadar_17972048001850/Companyranking)
+has four pages. This guide explains what each chart answers, how its number is
 calculated, what it shows today and where it can mislead. Figures cover November 2025 to October 2026,
 compared with the 12 months before.
 
