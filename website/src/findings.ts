@@ -1,4 +1,4 @@
-import { ranked, rate, whole, type Summary } from "./data";
+import { ranked, rate, share, whole, type Summary } from "./data";
 
 export interface Finding {
   title: string;
@@ -34,7 +34,7 @@ export function findings(summary: Summary): Finding[] {
     const prompt = replies.filter((row) => row.on_time_pct >= 99).length;
     found.push({
       title: "Nearly everyone replies on time",
-      text: `${prompt} of ${replies.length} companies answered at least 99% of complaints on time. ${slowest.company} was lowest, at ${slowest.on_time_pct.toFixed(1)}%. The federal data does not say how many days a reply took.`,
+      text: `${prompt} of ${replies.length} companies answered at least 99% of complaints on time. ${slowest.company} was lowest, at ${share(slowest.on_time_pct)}. The federal data does not say how many days a reply took.`,
     });
   }
   return found;

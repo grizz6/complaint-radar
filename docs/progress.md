@@ -135,3 +135,6 @@
 - **Home page (2026-12-14):** a React page that ranks companies by complaint count or for their size, and shows the
   change when the order is switched. It reads one 19 KB file made from the result tables. Checked on desktop, tablet
   and phone sizes, in light and dark mode. It runs locally and is not online yet.
+- **Company and compare pages (2026-12-14):** look up any of the 29 companies to see its ranks, five years of monthly
+  complaints with unusual jumps marked, its products and its replies, or compare up to three side by side. Every
+  company page was checked at phone width. The second data file is 15 KB compressed.

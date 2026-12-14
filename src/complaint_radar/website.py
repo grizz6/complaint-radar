@@ -1,10 +1,11 @@
-"""Turn the result tables into the small data file the website reads."""
+"""Turn the result tables into the small data files the website reads."""
 
 from __future__ import annotations
 
 import json
 import logging
 import math
+from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -24,13 +25,30 @@ RANKINGS = """
     FROM {rankings}
     ORDER BY measure, rank NULLS LAST, company
 """
-RESPONSES = "SELECT company, closed_complaints, on_time_pct FROM {responses} ORDER BY company"
+RESPONSES = """
+    SELECT company, closed_complaints, on_time_pct, relief_pct FROM {responses} ORDER BY company
+"""
 PERIOD = "SELECT DISTINCT period_start, period_end FROM {rankings}"
+# Five years: the 12 months of the rankings and the 48 before them.
+HISTORY = """
+    SELECT company, month_received AS month, complaints, expected_complaints AS expected,
+           is_jump, main_product, companies_jumping
+    FROM {jumps}
+    WHERE month_received BETWEEN CAST(? AS DATE) - INTERVAL 48 MONTH AND ?
+    ORDER BY company, month
+"""
+PRODUCTS = """
+    SELECT company, product_category AS product, CAST(sum(complaints) AS BIGINT) AS complaints
+    FROM {monthly}
+    WHERE month_received BETWEEN ? AND ?
+    GROUP BY company, product_category
+    ORDER BY company, complaints DESC, product
+"""
 
 
 def build_site_data(source: Path = RESULTS_DB, output_dir: Path = OUTPUT_DIR) -> dict[str, Any]:
-    """Write summary.json from dbt's database, or from a folder of published Parquet files."""
-    names = {"rankings": "mart_company_rankings", "responses": "mart_company_responses"}
+    """Write the files from dbt's database, or from a folder of published Parquet files."""
+    names = {k: f"mart_company_{k}" for k in ("rankings", "responses", "jumps", "monthly")}
     if source.is_dir():
         database = ":memory:"
         tables = {k: f"read_parquet('{source / f'{v}.parquet'}')" for k, v in names.items()}
@@ -46,15 +64,26 @@ def build_site_data(source: Path = RESULTS_DB, output_dir: Path = OUTPUT_DIR) ->
             "rankings": _rows(con, RANKINGS.format(**tables)),
             "responses": _rows(con, RESPONSES.format(**tables)),
         }
-    output_dir.mkdir(parents=True, exist_ok=True)
-    path = output_dir / "summary.json"
-    path.write_text(json.dumps(summary, separators=(",", ":"), allow_nan=False))
-    log.info("Website data: %s rankings, %s bytes", len(summary["rankings"]), path.stat().st_size)
+        companies: dict[str, dict[str, Any]] = {}
+        for part, sql in (("history", HISTORY), ("products", PRODUCTS)):
+            for row in _rows(con, sql.format(**tables), periods[0]):
+                company = companies.setdefault(row.pop("company"), {"history": [], "products": []})
+                company[part].append(row)
+    _write(output_dir / "summary.json", summary)
+    _write(output_dir / "companies.json", companies)
     return summary
 
 
-def _rows(con: duckdb.DuckDBPyConnection, sql: str) -> list[dict[str, Any]]:
-    result = con.execute(sql)
+def _write(path: Path, content: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(content, separators=(",", ":"), allow_nan=False))
+    log.info("%s: %s bytes", path.name, f"{path.stat().st_size:,}")
+
+
+def _rows(
+    con: duckdb.DuckDBPyConnection, sql: str, values: Sequence[Any] = ()
+) -> list[dict[str, Any]]:
+    result = con.execute(sql, list(values))
     columns = [column[0] for column in result.description]
     return [dict(zip(columns, map(_clean, row), strict=True)) for row in result.fetchall()]
 
