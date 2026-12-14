@@ -39,3 +39,22 @@ jobs:
         run: uv sync --locked
       - name: Build and test the SQL models on sample data
         run: mkdir -p target && uv run dbt build --profiles-dir .
+
+  website:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - name: Install packages
+        run: npm ci
+      - name: Unit tests
+        run: npm test
+      - name: Check types and build
+        run: npm run build

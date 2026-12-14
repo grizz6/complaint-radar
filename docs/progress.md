@@ -129,3 +129,9 @@
   committed before any estimate. Debt or credit management dropped about 62% when its options moved on the form; no
   clear effect was shown for most other products. Tests on 44 fake dates showed that standard 95% ranges are too narrow
   for this data. See the [report](form_change.md).
+
+## Phase 6
+
+- **Home page (2026-12-14):** a React page that ranks companies by complaint count or for their size, and shows the
+  change when the order is switched. It reads one 19 KB file made from the result tables. Checked on desktop, tablet
+  and phone sizes, in light and dark mode. It runs locally and is not online yet.
