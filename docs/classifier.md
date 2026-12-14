@@ -1,17 +1,16 @@
 # Complaint classifier
 
 A model reads the text of a complaint and predicts which of the CFPB's 11 products it is about. A bank could use
-it to send a complaint to the right team. Three models are compared on the same tests. The first two are done, and
-the simple one leads.
+it to send a complaint to the right team. Two models were compared on the same tests, and the project uses the
+simple one: it scores slightly higher, trains in minutes and its decisions are easy to explain.
 
-## Results so far
+## Results
 
 | Model | Main test: macro F1 | Main test: accuracy | 2026 test: macro F1 | 2026 test: accuracy |
 |---|---|---|---|---|
 | Always guess the most common product | 0.055 | 43.0% | 0.038 | 26.2% |
 | **Word weights and logistic regression** | **0.713** | **81.4%** | **0.666** | **74.5%** |
 | Small neural network on ready-made text embeddings | 0.707 | 81.5% | 0.656 | 73.7% |
-| DistilBERT adjusted to these complaints | Planned | | | |
 
 **Macro F1** is the main score. It gives all 11 products equal weight, so a model cannot look good by ignoring the
 rare ones. Accuracy alone can mislead: always guessing credit reporting is right 43% of the time and useless.
@@ -51,10 +50,10 @@ better on both tests:
 | Runner-up: penalty 1.0, no adjustment | 0.6979 | 0.723 | 0.707 |
 
 The chosen version stays, because picking a winner by its test score would make the test meaningless. The gap shows
-that assuming the 2025 mix backfires when the mix changes. To be convincing, a neural network should beat the
-higher figures, 0.723 and 0.707.
+that assuming the 2025 mix backfires when the mix changes. To be convincing, a neural network should have
+beaten the higher figures, 0.723 and 0.707.
 
-## What the first neural network does
+## What the neural network does
 
 A ready-made language model (`bge-small-en-v1.5`, free and openly licensed) turns each complaint into 384 numbers
 that capture its meaning. A small network with 101,387 weights then learns which numbers point to which product.
@@ -73,7 +72,7 @@ Likely reasons, which have not been tested separately:
 
 - The product is often named outright. Words such as "escrow" or "mohela" settle the question, and the baseline sees
   each of them directly, while 384 numbers have to summarize the whole text.
-- The language model was trained on general text and was not adjusted to complaints. The next model will be.
+- The language model was trained on general text and was not adjusted to complaints.
 - It reads the first 512 word pieces. In a sample, 14% of complaints were longer.
 
 It is also the costlier option: turning 528,305 complaints into numbers took over 40 minutes on a laptop.
@@ -116,6 +115,8 @@ outnumber the right ones.
 
 ## Limits
 
+- A larger language model trained on these complaints (DistilBERT) was started but stopped early, so it has no
+  result. It might score higher; it would also take over three hours to train on a laptop.
 - The label is the product the customer chose on the form. Some labels are debatable, so no model can reach 100%.
 - Only customers who agreed to publish their text are included, and the CFPB stopped publishing texts in August 2026.
 
