@@ -27,6 +27,7 @@ infra = ["aws-cdk-lib>=2.279"]
 ml = [
     "mlflow>=3.18.1",
     "scikit-learn>=1.10.0",
+    "statsmodels>=0.15.0",
     "torch>=2.15.0",
     "transformers>=5.27.1",
 ]
