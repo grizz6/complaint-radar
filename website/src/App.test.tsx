@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { App } from "./App";
+import { ClassifyPage } from "./ClassifyPage";
 import { CompanyPage } from "./CompanyPage";
 import { ComparePage } from "./ComparePage";
 import { change, ordinal, rate, share, type Companies, type Ranking, type Summary } from "./data";
@@ -178,4 +179,59 @@ test("the chart axis uses round numbers and always reaches the highest month", (
   expect(ticks(7930)).toEqual([0, 2000, 4000, 6000, 8000]);
   expect(ticks(95).at(-1)).toBeGreaterThanOrEqual(95);
   expect(ticks(0)).toEqual([0, 1]);
+});
+
+const COMPLAINT = "My servicer raised my payment because of an escrow shortage.";
+
+function submit(text: string) {
+  render(<ClassifyPage />);
+  fireEvent.change(screen.getByLabelText("Complaint"), { target: { value: text } });
+  fireEvent.click(screen.getByRole("button", { name: "Find the product" }));
+}
+
+test("the classifier shows its answer, how sure it is and its clues", async () => {
+  const ask = vi.fn(async (_url: string, _options: RequestInit) =>
+    Response.json({
+      guesses: [
+        { product: "Mortgage", chance: 0.93 },
+        { product: "Credit reporting or other personal consumer reports", chance: 0.05 },
+        { product: "Student loan", chance: 0.004 },
+      ],
+      clues: ["escrow", "servicer"],
+    }),
+  );
+  vi.stubGlobal("fetch", ask);
+  submit(COMPLAINT);
+  expect(await screen.findByRole("heading", { name: "Mortgage" })).toBeTruthy();
+  const text = screen.getByRole("main").textContent!;
+  expect(text).toContain("It is 93% sure. In testing, it was right about 95% of the time");
+  expect(text).toContain("Credit reporting5%");
+  expect(text).toContain("<1%");
+  expect(screen.getByText("escrow")).toBeTruthy();
+  // The text travels in the body, never in the address, where servers would log it.
+  const [url, options] = ask.mock.calls[0]!;
+  expect(url.endsWith("/classify")).toBe(true);
+  expect(JSON.parse(options.body as string)).toEqual({ text: COMPLAINT });
+});
+
+test("an unsure answer is left to a person", async () => {
+  vi.stubGlobal("fetch", async () =>
+    Response.json({ guesses: [{ product: "Debt collection", chance: 0.41 }], clues: [] }),
+  );
+  submit(COMPLAINT);
+  expect(await screen.findByText(/so a person should decide/)).toBeTruthy();
+});
+
+test("a very short complaint is not sent", () => {
+  const ask = vi.fn();
+  vi.stubGlobal("fetch", ask);
+  submit("Bad bank");
+  expect(screen.getByText(/Write at least a sentence/)).toBeTruthy();
+  expect(ask).not.toHaveBeenCalled();
+});
+
+test("a service that does not answer says what to do", async () => {
+  vi.stubGlobal("fetch", () => Promise.reject(new TypeError("Failed to fetch")));
+  submit(COMPLAINT);
+  expect(await screen.findByText(/Wait a minute, then try again/)).toBeTruthy();
 });
