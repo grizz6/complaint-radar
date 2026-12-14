@@ -38,3 +38,16 @@ def score(actual: Sequence[str], predicted: Sequence[str]) -> dict[str, Any]:
         ),
         "per_product": {p: report[p] for p in products},
     }
+
+
+def score_probabilities(
+    probabilities: np.ndarray,
+    actual: Sequence[str],
+    classes: np.ndarray,
+    trained_on: Sequence[str],
+    expected: Sequence[str] | None,
+) -> dict[str, Any]:
+    """Score the likeliest products, adjusting to an expected product mix if one is given."""
+    if expected is not None:
+        probabilities = match_mix(probabilities, classes, trained_on, expected)
+    return score(actual, classes[probabilities.argmax(axis=1)])
