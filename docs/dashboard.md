@@ -75,7 +75,7 @@ four combinations of the Measure, Company and Product switches. There were no di
 
 ## Rebuilding the data files
 
-Copy the four result tables from the bucket's `processed/` folder into `data/tableau/`, then run:
+Copy the result tables (all except `mart_company_jumps`, which the dashboard does not use) from the bucket's `processed/` folder into `data/tableau/`, then run:
 
 ```bash
 uv run dashboards/build_extract.py
