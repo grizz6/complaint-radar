@@ -14,7 +14,7 @@ from torch import nn
 
 from complaint_radar.classifier.dataset import DATASET
 from complaint_radar.classifier.embed import EMBEDDINGS_DIR, load_embedded
-from complaint_radar.classifier.evaluate import score, score_probabilities
+from complaint_radar.classifier.evaluate import match_mix, score
 from complaint_radar.classifier.tracking import TRACKING_URI, record_run
 
 log = logging.getLogger(__name__)
@@ -173,4 +173,7 @@ def evaluate(
     expected: Sequence[str] | None,
 ) -> dict[str, Any]:
     """Score one network, adjusting to an expected product mix if one is given."""
-    return score_probabilities(predict(network, x), actual, classes, trained_on, expected)
+    probabilities = predict(network, x)
+    if expected is not None:
+        probabilities = match_mix(probabilities, classes, trained_on, expected)
+    return score(actual, classes[probabilities.argmax(axis=1)])

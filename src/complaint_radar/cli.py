@@ -125,14 +125,6 @@ def classifier_network() -> None:
     _log_scores(train_network())
 
 
-@app.command()
-def classifier_transformer() -> None:
-    """Adjust DistilBERT to the complaints (over 3 hours; run again to continue after a stop)."""
-    from complaint_radar.classifier.transformer import train_transformer
-
-    _log_scores(train_transformer())
-
-
 def _log_scores(results: dict[str, Any]) -> None:
     for split in ("test", "test_2026"):
         scores = results[split]

@@ -8,10 +8,7 @@ from pathlib import Path
 import duckdb
 import numpy as np
 import pytest
-import torch
-from transformers import DistilBertConfig, DistilBertForSequenceClassification
 
-from complaint_radar.classifier import transformer
 from complaint_radar.classifier.baseline import make_vectorizer, train_baseline
 from complaint_radar.classifier.dataset import build_dataset, load_split
 from complaint_radar.classifier.embed import embed_splits, load_embedded
@@ -168,55 +165,3 @@ def test_embeddings_are_reused_only_for_the_same_texts(tmp_path: Path) -> None:
 def test_network_has_about_100_thousand_weights() -> None:
     network = make_network(inputs=384, outputs=11, dropout=0.1)
     assert sum(p.numel() for p in network.parameters()) == 101_387
-
-
-def tiny_loader(outputs: int) -> tuple[transformer.Tokenizer, torch.nn.Module]:
-    """A very small DistilBERT with random weights, so tests download nothing."""
-    config = DistilBertConfig(
-        vocab_size=200, dim=16, hidden_dim=32, n_layers=1, n_heads=2, num_labels=outputs
-    )
-
-    def tokenize(texts: Sequence[str]) -> list[np.ndarray]:
-        return [np.array([1 + sum(w.encode()) % 199 for w in t.split()]) for t in texts]
-
-    return tokenize, DistilBertForSequenceClassification(config)
-
-
-def test_transformer_continues_after_a_stop_with_the_same_result(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(transformer, "BATCH_SIZE", 4)
-    monkeypatch.setattr(transformer, "PASSES", 12)
-    monkeypatch.setattr(transformer, "SAVE_EVERY", 3)
-    monkeypatch.setattr(transformer, "LEARNING_RATE", 0.01)
-    dataset, uri = topic_dataset(tmp_path), f"sqlite:///{tmp_path / 'mlflow.db'}"
-
-    def train(folder: str) -> dict[str, object]:
-        return transformer.train_transformer(dataset, tmp_path / folder, uri, tiny_loader, "cpu")
-
-    whole = train("whole")
-    assert whole["test"]["macro_f1"] == 1
-
-    rate, calls = transformer.learning_rate, []
-
-    def stop_at_step_32(step: int, steps: int) -> float:
-        if step == 32:
-            raise KeyboardInterrupt
-        calls.append(step)
-        return rate(step, steps)
-
-    monkeypatch.setattr(transformer, "learning_rate", stop_at_step_32)
-    with pytest.raises(KeyboardInterrupt):
-        train("stopped")
-    calls.clear()
-    monkeypatch.setattr(transformer, "learning_rate", lambda s, n: calls.append(s) or rate(s, n))
-    assert train("stopped") == whole
-    assert calls[0] == 30
-    same = [np.load(tmp_path / folder / "test.npy") for folder in ("whole", "stopped")]
-    np.testing.assert_array_equal(*same)
-
-
-def test_transformer_batches_use_every_complaint_once() -> None:
-    tokens = [np.ones(1 + i % 300, dtype=np.int32) for i in range(3_333)]
-    rows = np.concatenate(transformer.make_batches(tokens, seed=0))
-    assert sorted(rows) == list(range(3_333))
