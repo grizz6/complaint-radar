@@ -26,7 +26,7 @@ every chart and where it can mislead.
 | 3 | Tableau dashboard | [Live](https://public.tableau.com/app/profile/grishma.gajurel2394/viz/ComplaintRadar_17972048001850/Companyranking) |
 | 4 | [Complaint classifier](docs/classifier.md) and [unusual jumps in complaints](docs/jumps.md) per company | Done |
 | 5 | [Statistical study](docs/form_change.md): did the new complaint form in August 2023 shift the numbers? | Done |
-| 6 | Public website with bank lookup and a live classifier demo | In progress: ranking, company and compare pages built, not online yet |
+| 6 | Public website with bank lookup and a live classifier demo | In progress: all pages and the classifier service built, not online yet |
 
 Details: [progress](docs/progress.md), [architecture](docs/architecture.md),
 [decisions](docs/decisions.md), [data profile](docs/data_profile.md),
@@ -71,6 +71,13 @@ uv run complaint-radar website-data
 cd website && npm ci && npm run dev
 ```
 
+The classifier page also needs the trained model (see the [classifier report](docs/classifier.md#reproducing-it)) and its
+service, in a second terminal:
+
+```bash
+cd api && uv run uvicorn service:app --port 8000
+```
+
 Data files are never committed. Tests that need the local samples skip when they are absent.
 
 ## Project layout
@@ -84,9 +91,10 @@ Data files are never committed. Tests that need the local samples skip when they
 | `dbt/` | SQL models and their tests, with their own Python environment |
 | `dashboards/` | Turns the result tables into Tableau data files |
 | `website/` | The public website (React), with its own packages |
+| `api/` | The classifier service behind the website (FastAPI), with its own environment |
 | `docs/` | Progress log, data access log, data profile and decisions |
 
 ## Built with
 
-Python, DuckDB, scikit-learn, statsmodels, PyTorch, dbt, AWS CDK, Tableau, React, uv and pytest, with [Claude Code](https://claude.com/claude-code) and Grok Build as AI
+Python, DuckDB, scikit-learn, statsmodels, PyTorch, dbt, AWS CDK, Tableau, React, FastAPI, uv and pytest, with [Claude Code](https://claude.com/claude-code) and Grok Build as AI
 pair programmers.

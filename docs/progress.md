@@ -138,3 +138,7 @@
 - **Company and compare pages (2026-12-14):** look up any of the 29 companies to see its ranks, five years of monthly
   complaints with unusual jumps marked, its products and its replies, or compare up to three side by side. Every
   company page was checked at phone width. The second data file is 15 KB compressed.
+- **Classifier page and service (2026-12-14):** visitors type a complaint and see the three best matching products, how
+  often the model was right at that confidence, and its strongest clues. The FastAPI service gave the same answer as the
+  evaluation code on all 582 test complaints checked, answers in about 1 millisecond and uses 347 MB of memory. It does
+  not save or log what people type.
