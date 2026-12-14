@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib
 import logging
+from pathlib import Path
 from typing import Annotated, Any
 
 import typer
@@ -159,6 +160,18 @@ def form_change() -> None:
 
     counts = weekly_counts()
     draw_charts(counts, study(counts))
+
+
+@app.command()
+def website_data(
+    source: Annotated[
+        Path | None, typer.Option(help="Folder of published Parquet files (default: dbt results)")
+    ] = None,
+) -> None:
+    """Write the data file the website reads."""
+    from complaint_radar.website import RESULTS_DB, build_site_data
+
+    build_site_data(source or RESULTS_DB)
 
 
 def _log_scores(results: dict[str, Any]) -> None:

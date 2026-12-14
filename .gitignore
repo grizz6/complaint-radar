@@ -35,5 +35,10 @@ dbt/target/
 dbt/logs/
 dbt/.user.yml
 
+# The website's packages, built files, and data made by `complaint-radar website-data`.
+website/node_modules/
+website/dist/
+website/public/data/
+
 # Log written by the Tableau data file tool.
 hyperd.log
