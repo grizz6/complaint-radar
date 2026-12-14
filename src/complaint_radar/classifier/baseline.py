@@ -1,4 +1,4 @@
-"""The simple model every neural network has to beat: word weights and logistic regression."""
+"""The simple model every other model has to beat: word weights and logistic regression."""
 
 from __future__ import annotations
 
@@ -45,12 +45,13 @@ def train_baseline(
     texts, products = load_split("train", dataset)
     validation_texts, validation_products = load_split("validation", dataset)
     vectorizer = make_vectorizer(min_df)
-    train_x = vectorizer.fit_transform(texts)
+    # Full precision and a strict stopping rule, so that every training run gives the same model.
+    train_x = vectorizer.fit_transform(texts).astype(np.float64)
     validation_x = vectorizer.transform(validation_texts)
 
     best: tuple[float, float, bool, LogisticRegression] | None = None
     for penalty in PENALTIES:
-        model = LogisticRegression(alpha=penalty, max_iter=300)
+        model = LogisticRegression(alpha=penalty, max_iter=2000, tol=1e-6)
         model.fit(train_x, products)
         raw = model.predict_proba(validation_x)
         matched = match_mix(raw, model.classes_, products, validation_products)
