@@ -97,3 +97,12 @@
   not open, so the check now opens each chart first. See the [dashboard guide](dashboard.md).
 - **Published (2026-12-13):** Griz published the dashboard on [Tableau Public](https://public.tableau.com/app/profile/grishma.gajurel2394/viz/ComplaintRadar_17972048001850/Companyranking).
   All four published pages show the same figures, and switching the measure updates the ranking page.
+
+## Phase 4
+
+- **Classifier data (2026-12-13):** 36% of the 3.85 million published complaint texts repeat another one, so only first
+  copies are kept, and the sets are split by date. Credit reporting texts almost stop in January 2026 while the
+  complaints themselves continue, so 2026 is a separate test.
+- **Baseline (2026-12-13):** word weights with logistic regression reach a macro F1 of 0.713 and 81.4% accuracy on
+  October to December 2025, and 0.666 and 74.5% on January to July 2026. A version that tied on the validation set
+  scored 0.723 and 0.707, so the neural networks are measured against those higher figures. See the [classifier report](classifier.md).

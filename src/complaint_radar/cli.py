@@ -93,5 +93,24 @@ def crosswalk() -> None:
     cw.run()
 
 
+@app.command()
+def classifier_data() -> None:
+    """Build the training and test sets for the complaint classifier."""
+    from complaint_radar.classifier.dataset import build_dataset
+
+    build_dataset()
+
+
+@app.command()
+def classifier_baseline() -> None:
+    """Train and score the simple complaint classifier."""
+    from complaint_radar.classifier.baseline import train_baseline
+
+    results = train_baseline()
+    for split in ("test", "test_2026"):
+        scores = results[split]
+        log.info("%s: macro F1 %.3f, accuracy %.3f", split, scores["macro_f1"], scores["accuracy"])
+
+
 if __name__ == "__main__":
     app()

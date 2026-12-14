@@ -55,3 +55,7 @@
 | 2026-12-13 | The dashboard reads local data files, not Athena | Tableau Public accepts data files only, and a published snapshot costs nothing to view |
 | 2026-12-13 | Credit reporting is left out of the state map at first | It is 91% of the last 12 months of complaints and hides every other product; a switch adds it back |
 | 2026-12-13 | The workbook stays out of the repository | It is a binary file that embeds the data; the published dashboard will be the public copy |
+| 2026-12-13 | Classifier sets are split by date, with one copy of each letter | A random split would put copies of the same letter in training and test and inflate every score |
+| 2026-12-13 | Macro F1 is the main classifier score | Accuracy rewards ignoring the rare products |
+| 2026-12-13 | Training is capped at 30,000 complaints per product; tests keep the real mix | Credit reporting would otherwise dominate, and the neural networks can train on the same set on a laptop |
+| 2026-12-13 | Keep the baseline settings chosen on validation although the runner-up scored higher on the tests | Choosing by test score would make the test meaningless; both results are reported |

@@ -24,9 +24,13 @@ complaint-radar = "complaint_radar.cli:app"
 [dependency-groups]
 dev = ["pytest>=8.3", "ruff>=0.9"]
 infra = ["aws-cdk-lib>=2.279"]
+ml = [
+    "mlflow>=3.18.1",
+    "scikit-learn>=1.10.0",
+]
 
 [tool.uv]
-default-groups = ["dev", "infra"]
+default-groups = ["dev", "infra", "ml"]
 
 [build-system]
 requires = ["hatchling"]
