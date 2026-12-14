@@ -18,7 +18,7 @@ they showed large moves for prepaid cards, debt or credit management, credit car
 | Model | Interrupted time series: Poisson regression with a trend, a yearly pattern, a jump at the change and a new trend after it |
 | Uncertainty | 95% ranges that allow for neighboring weeks being alike (Newey-West, 8 weeks) |
 | Many products | Holm correction, because testing 11 products makes a false alarm likely |
-| Fake dates | The same model on every fourth week from April 2019 to August 2022, when the form did not change |
+| Fake dates | The same model on every fourth week from May 2019 to August 2022, when the form did not change |
 | Other windows | Repeated with 26 weeks after, and with 156 weeks before |
 
 **A product counts as affected by the form only if all of these hold:**
