@@ -578,6 +578,98 @@ select {
   background: var(--canary-strong);
 }
 
+form {
+  margin-top: 1.75rem;
+}
+
+form label {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-weight: 650;
+}
+
+textarea {
+  display: block;
+  width: 100%;
+  padding: 0.8rem;
+  border: 2px solid var(--ink);
+  border-radius: 0.5rem;
+  background: var(--sheet);
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+
+.page .note {
+  margin-block: 0.6rem 1rem;
+}
+
+.action {
+  padding: 0.7rem 1.4rem;
+  border: 2px solid var(--ink);
+  border-radius: 0.5rem;
+  background: var(--ink);
+  color: var(--page);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.action:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  align-items: baseline;
+  margin-top: 1.25rem;
+}
+
+.examples button {
+  padding: 0.25rem 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.waiting,
+.problem {
+  margin-top: 1.5rem;
+}
+
+.problem {
+  padding: 0.8rem 1rem;
+  border: 2px solid var(--ink);
+}
+
+.page .result {
+  padding: 1.25rem 1.25rem 0.5rem;
+  background: var(--sheet);
+}
+
+.result .bars :is(th, td) {
+  padding-inline: 0;
+}
+
+.result .bars th {
+  padding-right: 0.75rem;
+}
+
+.result mark {
+  display: inline-block;
+  margin: 0 0.4rem 0.4rem 0;
+  padding: 0.05rem 0.5rem;
+  background: var(--canary);
+  color: inherit;
+}
+
 .tooltip {
   position: absolute;
   top: 0.5rem;

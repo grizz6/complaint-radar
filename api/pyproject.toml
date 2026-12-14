@@ -1,0 +1,16 @@
+# The classifier service has its own environment, so its server installs only what it needs.
+# The model file opens reliably only with the scikit-learn version that made it, so that is fixed.
+[project]
+name = "complaint-radar-api"
+version = "0.1.0"
+requires-python = ">=3.14,<3.15"
+dependencies = ["fastapi>=0.115", "joblib>=1.6", "scikit-learn==1.10.0", "uvicorn>=0.34"]
+
+[dependency-groups]
+dev = ["httpx>=0.28", "pytest>=8.3"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+addopts = "-q"

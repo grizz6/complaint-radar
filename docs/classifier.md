@@ -116,8 +116,15 @@ that label now outnumber the right ones.
   product is among the model's first two choices 93.0% of the time.
 - **Rare products.** It finds only 27% of debt or credit management complaints. The category has 3,144 training
   examples and shares its vocabulary with debt collection.
-- **Its confidence is informative.** When it is at least 90% sure (33% of the main test) it is right 95% of the time,
-  and the same holds in 2026. Below 50% it is right 46% of the time, so those complaints should go to a person.
+- **Its confidence is informative.** The surer it is, the more often it is right, so unsure complaints can go to a
+  person. The website shows visitors this table in words:
+
+| How sure the model is | Share of the main test | How often it was right |
+|---|---|---|
+| 90% or more | 33% | 95% |
+| 70% to 90% | 39% | 85% |
+| 50% to 70% | 19% | 65% |
+| Under 50% | 10% | 46% |
 
 ## Limits
 

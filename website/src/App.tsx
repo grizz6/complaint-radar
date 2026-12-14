@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ClassifyPage } from "./ClassifyPage";
 import { CompanyPage } from "./CompanyPage";
 import { ComparePage } from "./ComparePage";
 import type { Companies, Summary } from "./data";
@@ -12,6 +13,7 @@ const PAGES = [
   { page: "home", link: "#/", name: "Ranking" },
   { page: "company", link: "#/company", name: "Look up a company" },
   { page: "compare", link: "#/compare", name: "Compare" },
+  { page: "classify", link: "#/classify", name: "Try the classifier" },
 ] as const;
 
 async function load<T>(name: string): Promise<T> {
@@ -53,7 +55,9 @@ export function App() {
           ))}
         </nav>
       </header>
-      {failed ? (
+      {route.page === "classify" ? (
+        <ClassifyPage />
+      ) : failed ? (
         <main className="message">
           <h1>The complaint data did not load</h1>
           <p>Check your connection, then reload the page.</p>

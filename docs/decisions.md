@@ -71,3 +71,5 @@
 | 2026-12-14 | Study rules were committed before estimating, and every jump is compared with 44 fake dates | It prevents choosing the rule that gives the nicest result, and standard error ranges proved too narrow |
 | 2026-12-14 | The website is static pages with small data files; only the classifier will need a server | Pages stay online and fast for free, and a sleeping free server delays only the classifier page |
 | 2026-12-14 | The website will use GitHub Pages, and Render's free plan for the classifier | Both cost nothing. Hugging Face now needs a paid plan for this kind of app |
+| 2026-12-14 | The classifier service has its own environment with scikit-learn fixed at 1.10.0 | The server needs no PyTorch or MLflow, and a saved model opens reliably only with the version that made it |
+| 2026-12-14 | Typed complaints travel in the request body and are never stored or logged | People may paste personal details despite the warning, and servers usually log addresses |

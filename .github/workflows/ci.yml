@@ -58,3 +58,19 @@ jobs:
         run: npm test
       - name: Check types and build
         run: npm run build
+
+  api:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: api/uv.lock
+      - name: Install the service
+        run: uv sync --locked
+      - name: Unit tests
+        run: uv run pytest
