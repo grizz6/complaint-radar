@@ -26,7 +26,7 @@ every chart and where it can mislead.
 | 3 | Tableau dashboard | [Live](https://public.tableau.com/app/profile/grishma.gajurel2394/viz/ComplaintRadar_17972048001850/Companyranking) |
 | 4 | [Complaint classifier](docs/classifier.md) and [unusual jumps in complaints](docs/jumps.md) per company | Done |
 | 5 | [Statistical study](docs/form_change.md): did the new complaint form in August 2023 shift the numbers? | Done |
-| 6 | Public website with bank lookup and a live classifier demo | Planned |
+| 6 | Public website with bank lookup and a live classifier demo | In progress: home page built, not online yet |
 
 Details: [progress](docs/progress.md), [architecture](docs/architecture.md),
 [decisions](docs/decisions.md), [data profile](docs/data_profile.md),
@@ -64,6 +64,13 @@ To build and test the SQL models on the small samples in the repository:
 cd dbt && mkdir -p target && DBT_DATA=samples uv run dbt build --profiles-dir .
 ```
 
+To see the website, build the SQL models on the full data, then:
+
+```bash
+uv run complaint-radar website-data
+cd website && npm ci && npm run dev
+```
+
 Data files are never committed. Tests that need the local samples skip when they are absent.
 
 ## Project layout
@@ -76,9 +83,10 @@ Data files are never committed. Tests that need the local samples skip when they
 | `infra/` | AWS infrastructure as code (CDK, Python), starting with the cost alarms |
 | `dbt/` | SQL models and their tests, with their own Python environment |
 | `dashboards/` | Turns the result tables into Tableau data files |
+| `website/` | The public website (React), with its own packages |
 | `docs/` | Progress log, data access log, data profile and decisions |
 
 ## Built with
 
-Python, DuckDB, scikit-learn, statsmodels, PyTorch, dbt, AWS CDK, Tableau, uv and pytest, with [Claude Code](https://claude.com/claude-code) and Grok Build as AI
+Python, DuckDB, scikit-learn, statsmodels, PyTorch, dbt, AWS CDK, Tableau, React, uv and pytest, with [Claude Code](https://claude.com/claude-code) and Grok Build as AI
 pair programmers.
