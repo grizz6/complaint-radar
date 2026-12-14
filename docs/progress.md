@@ -106,3 +106,6 @@
 - **Baseline (2026-12-13):** word weights with logistic regression reach a macro F1 of 0.713 and 81.4% accuracy on
   October to December 2025, and 0.666 and 74.5% on January to July 2026. A version that tied on the validation set
   scored 0.723 and 0.707, so the neural networks are measured against those higher figures. See the [classifier report](classifier.md).
+- **First neural network (2026-12-13):** a 101,387-weight network on ready-made text embeddings reached a macro F1 of
+  0.707 on the main test and 0.656 on 2026, averaged over three trainings. It did not beat the baseline (0.713 and
+  0.666), so the simple model still leads.
