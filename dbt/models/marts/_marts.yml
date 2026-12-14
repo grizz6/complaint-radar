@@ -36,6 +36,25 @@ models:
         data_tests: [unique, not_null]
   - name: mart_company_monthly
     description: Complaints per company, month and product, with deposits at the time, for trend charts.
+  - name: mart_company_jumps
+    description: >-
+      Actual and expected complaints per company and month, without credit reporting, and whether the month was
+      a jump. Starts with each company's fourth month.
+    columns:
+      - name: company
+        data_tests: [not_null]
+      - name: expected_complaints
+        description: The middle value of the previous three months.
+        data_tests: [not_null]
+      - name: is_checked
+        description: False when fewer than 20 complaints were expected, too few to judge.
+      - name: is_jump
+        description: At least 1.5 times the expected complaints and at least 50 more than expected.
+        data_tests: [not_null]
+      - name: main_product
+        description: For a jump, the product that rose most above its average of the previous three months.
+      - name: companies_jumping
+        description: How many companies jumped in the same month.
   - name: mart_state_rates
     description: Complaints per 100,000 residents by state and product, for all companies.
     columns:
@@ -91,3 +110,42 @@ unit_tests:
     expect:
       rows:
         - {data_through: 2026-12-10, prior_start: 2024-11-01, current_start: 2025-11-01, current_end: 2026-11-01}
+
+  - name: jumps_need_both_a_large_share_and_a_large_number
+    description: >-
+      A expects 110 in April, because one month of 900 does not move the middle value, and receives 220, so it
+      jumps. B stays just under 1.5 times. C rises by 40, under the minimum of 50. D is too small to judge. In May
+      A receives nothing, which counts as zero.
+    model: mart_company_jumps
+    given:
+      - input: ref('mart_company_monthly')
+        rows:
+          - {company: A, month_received: 2026-01-01, product_category: Credit card, complaints: 100}
+          - {company: A, month_received: 2026-02-01, product_category: Credit card, complaints: 900}
+          - {company: A, month_received: 2026-03-01, product_category: Credit card, complaints: 110}
+          - {company: A, month_received: 2026-04-01, product_category: Credit card, complaints: 200}
+          - {company: A, month_received: 2026-04-01, product_category: Mortgage, complaints: 20}
+          - {company: B, month_received: 2026-01-01, product_category: Credit card, complaints: 100}
+          - {company: B, month_received: 2026-02-01, product_category: Credit card, complaints: 100}
+          - {company: B, month_received: 2026-03-01, product_category: Credit card, complaints: 100}
+          - {company: B, month_received: 2026-04-01, product_category: Credit card, complaints: 149}
+          - {company: B, month_received: 2026-05-01, product_category: Credit card, complaints: 160}
+          - {company: C, month_received: 2026-01-01, product_category: Credit card, complaints: 60}
+          - {company: C, month_received: 2026-02-01, product_category: Credit card, complaints: 60}
+          - {company: C, month_received: 2026-03-01, product_category: Credit card, complaints: 60}
+          - {company: C, month_received: 2026-04-01, product_category: Credit card, complaints: 100}
+          - {company: D, month_received: 2026-01-01, product_category: Credit card, complaints: 10}
+          - {company: D, month_received: 2026-02-01, product_category: Credit card, complaints: 10}
+          - {company: D, month_received: 2026-03-01, product_category: Credit card, complaints: 10}
+          - {company: D, month_received: 2026-04-01, product_category: Credit card, complaints: 90}
+          - {company: A, month_received: 2026-04-01, product_category: Credit reporting, complaints: 9999}
+    expect:
+      rows:
+        - {company: A, month_received: 2026-04-01, complaints: 220, expected_complaints: 110, is_checked: true, is_jump: true, main_product: Mortgage, companies_jumping: 1}
+        - {company: A, month_received: 2026-05-01, complaints: 0, expected_complaints: 220, is_checked: true, is_jump: false, main_product: null, companies_jumping: 1}
+        - {company: B, month_received: 2026-04-01, complaints: 149, expected_complaints: 100, is_checked: true, is_jump: false, main_product: null, companies_jumping: 1}
+        - {company: B, month_received: 2026-05-01, complaints: 160, expected_complaints: 100, is_checked: true, is_jump: true, main_product: Credit card, companies_jumping: 1}
+        - {company: C, month_received: 2026-04-01, complaints: 100, expected_complaints: 60, is_checked: true, is_jump: false, main_product: null, companies_jumping: 1}
+        - {company: C, month_received: 2026-05-01, complaints: 0, expected_complaints: 60, is_checked: true, is_jump: false, main_product: null, companies_jumping: 1}
+        - {company: D, month_received: 2026-04-01, complaints: 90, expected_complaints: 10, is_checked: false, is_jump: false, main_product: null, companies_jumping: 1}
+        - {company: D, month_received: 2026-05-01, complaints: 0, expected_complaints: 10, is_checked: false, is_jump: false, main_product: null, companies_jumping: 1}
