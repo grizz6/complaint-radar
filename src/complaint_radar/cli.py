@@ -168,7 +168,7 @@ def website_data(
         Path | None, typer.Option(help="Folder of published Parquet files (default: dbt results)")
     ] = None,
 ) -> None:
-    """Write the data file the website reads."""
+    """Write the data files the website reads."""
     from complaint_radar.website import RESULTS_DB, build_site_data
 
     build_site_data(source or RESULTS_DB)
