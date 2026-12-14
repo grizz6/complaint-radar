@@ -142,3 +142,5 @@
   often the model was right at that confidence, and its strongest clues. The FastAPI service gave the same answer as the
   evaluation code on all 582 test complaints checked, answers in about 1 millisecond and uses 347 MB of memory. It does
   not save or log what people type.
+- **Ready to go online (2026-12-14):** the setup for GitHub Pages and Render is in the repository. Both builds were
+  rehearsed from a clean copy of the project, including refusing a model file whose checksum is wrong.

@@ -1,0 +1,49 @@
+name: Publish website
+
+on:
+  push:
+    branches: [main]
+    paths: ["website/**", ".github/workflows/website.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Never publish two versions at once. Let a running one finish.
+concurrency:
+  group: website
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - name: Install packages
+        run: npm ci
+      - name: Download the data files
+        run: gh release download website-files --pattern "*.json" --dir public/data
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Build
+        run: npm run build
+        env:
+          VITE_API_URL: https://complaint-radar-api.onrender.com
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: website/dist
+      - id: deploy
+        uses: actions/deploy-pages@v5

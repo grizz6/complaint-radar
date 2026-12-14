@@ -73,3 +73,4 @@
 | 2026-12-14 | The website will use GitHub Pages, and Render's free plan for the classifier | Both cost nothing. Hugging Face now needs a paid plan for this kind of app |
 | 2026-12-14 | The classifier service has its own environment with scikit-learn fixed at 1.10.0 | The server needs no PyTorch or MLflow, and a saved model opens reliably only with the version that made it |
 | 2026-12-14 | Typed complaints travel in the request body and are never stored or logged | People may paste personal details despite the warning, and servers usually log addresses |
+| 2026-12-14 | The website's data files and the trained model are attached to a GitHub release, not committed | Keeps data and large files out of the repository. The server checks the model's checksum before opening it |
