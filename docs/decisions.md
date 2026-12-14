@@ -64,3 +64,6 @@
 | 2026-12-13 | The simple classifier is the final one; DistilBERT was stopped before it finished | Griz's choice. The simple model already leads, trains in minutes, is easy to explain and is light enough for a free website |
 | 2026-12-13 | Jumps are found with a SQL rule, not a trained model, so there is nothing to track in MLflow | The middle of the last three months predicts about as well as the best of ten simple methods tried, and anyone can check a flag by hand |
 | 2026-12-13 | The jump rule is tested with made-up jumps | No official list of real ones exists |
+| 2026-12-14 | A linear SVM replaces logistic regression as the final classifier | Griz's choice. It ties on validation, holds up better in 2026, trains in minutes and gives the same result every time |
+| 2026-12-14 | The final classifier is not adjusted to the 2025 product mix | The mix of future complaints is unknown, and every model adjusted to 2025 dropped in 2026 |
+| 2026-12-14 | The baseline trains in full precision with a strict stopping rule | The stored column order alone changed where training stopped, which was enough to swap two nearly tied versions |

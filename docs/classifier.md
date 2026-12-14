@@ -1,16 +1,19 @@
 # Complaint classifier
 
 A model reads the text of a complaint and predicts which of the CFPB's 11 products it is about. A bank could use
-it to send a complaint to the right team. Two models were compared on the same tests, and the project uses the
-simple one: it scores slightly higher, trains in minutes and its decisions are easy to explain.
+it to send a complaint to the right team. Five models were compared on the same complaints. The project uses a
+**linear support vector machine (SVM)**: it leads on the main score, trains in minutes and is easy to explain.
 
 ## Results
 
-| Model | Main test: macro F1 | Main test: accuracy | 2026 test: macro F1 | 2026 test: accuracy |
-|---|---|---|---|---|
-| Always guess the most common product | 0.055 | 43.0% | 0.038 | 26.2% |
-| **Word weights and logistic regression** | **0.713** | **81.4%** | **0.666** | **74.5%** |
-| Small neural network on ready-made text embeddings | 0.707 | 81.5% | 0.656 | 73.7% |
+| Model | Validation: macro F1 | Main test: macro F1 | Main test: accuracy | 2026 test: macro F1 | 2026 test: accuracy |
+|---|---|---|---|---|---|
+| Always guess the most common product | | 0.055 | 43.0% | 0.038 | 26.2% |
+| **Linear SVM on word weights (final)** | **0.700** | **0.726** | **80.9%** | **0.723** | **80.0%** |
+| Logistic regression on word weights (baseline) | 0.697 | 0.722 | 81.3% | 0.706 | 79.3% |
+| Small neural network on text embeddings | 0.693 | 0.707 | 81.5% | 0.656 | 73.7% |
+| Gradient boosting on text embeddings | 0.654 | 0.664 | 79.3% | 0.616 | 70.9% |
+| Naive Bayes on word weights | 0.643 | 0.673 | 78.7% | 0.631 | 71.7% |
 
 **Macro F1** is the main score. It gives all 11 products equal weight, so a model cannot look good by ignoring the
 rare ones. Accuracy alone can mislead: always guessing credit reporting is right 43% of the time and useless.
@@ -38,20 +41,26 @@ After removing copies, fewer than 1% of 3,000 sampled test complaints closely ma
 The 2026 test is separate because almost no credit reporting texts were published from January 2026, although
 more than 440,000 of those complaints still arrived each month. It shows how a model copes when its input changes.
 
-## A near tie in the settings
+## Why the SVM
 
-Two versions of the baseline were almost level on the validation set. The chosen one shifts its predictions toward
-the product mix seen in validation (macro F1 0.6982). The other does not (0.6979). The second one turned out
-better on both tests:
+- **Its lead over the baseline is small.** On the validation set and the main test the gap is about 0.003, close to
+  what chance alone could produce. On the 2026 test it is 0.017 (95% range 0.014 to 0.020), which is a real difference.
+- **It is fast and repeatable.** Each setting trains in about a minute, and repeated runs gave identical scores.
+- **It makes no assumption about the product mix.** The neural network, gradient boosting and Naive Bayes did best on
+  validation when adjusted to the 2025 mix of products, and all three then dropped in 2026 when the mix changed.
 
-| Version | Validation | Main test | 2026 test |
-|---|---|---|---|
-| Chosen: lighter penalty (0.3), adjusted to the 2025 mix | 0.6982 | 0.713 | 0.666 |
-| Runner-up: penalty 1.0, no adjustment | 0.6979 | 0.723 | 0.707 |
+An SVM does not say how sure it is, so a second step turns its scores into probabilities.
 
-The chosen version stays, because picking a winner by its test score would make the test meaningless. The gap shows
-that assuming the 2025 mix backfires when the mix changes. To be convincing, a neural network should have
-beaten the higher figures, 0.723 and 0.707.
+One caution: the SVM was tried, and the adjustment left out of it, after the test results of the earlier models were
+known. In a trial, adjusting it would have scored slightly higher on validation (0.704 against 0.700) and lower on both
+tests. Its settings were still chosen on validation, but the tests are no longer completely fresh evidence for it.
+
+## A correction to the baseline
+
+The first version of this report gave the baseline 0.713 and 0.666. That training run had stopped slightly too early:
+the order in which the data was stored changed the rounding, and the stopping rule was loose. With strict training, a
+different version wins on validation (no adjustment, 0.6969 against 0.6965), and the baseline scores 0.722 and 0.706.
+The two versions are nearly tied on validation, so a tiny change was enough to swap them.
 
 ## What the neural network does
 
@@ -60,13 +69,9 @@ that capture its meaning. A small network with 101,387 weights then learns which
 It trains on the same complaints as the baseline, and its settings are chosen on the same validation set. Because
 training starts from random weights, every setting is trained three times and the scores are averages.
 
-**It did not beat the baseline.** It is slightly behind on macro F1 in both tests and level on accuracy in the main
-test. The three trainings ranged from 0.703 to 0.712 on the main test, against 0.713 for the baseline, so the gap is
-small but points the same way in 2026 (0.650 to 0.662, against 0.666).
-
-Like the baseline, the chosen version is adjusted to the 2025 product mix, and that costs it in 2026. Without the
-adjustment, the first of the three networks scores 0.715 and 0.699. That is still below the unadjusted baseline
-(0.723 and 0.707).
+**It did not beat the baseline.** The three trainings ranged from 0.703 to 0.712 on the main test, against 0.722 for
+the baseline, and from 0.650 to 0.662 in 2026, against 0.706. Part of the 2026 gap comes from adjusting to the 2025
+mix: without it, the first of the three networks scores 0.715 and 0.699, still below the baseline.
 
 Likely reasons, which have not been tested separately:
 
@@ -77,41 +82,42 @@ Likely reasons, which have not been tested separately:
 
 It is also the costlier option: turning 528,305 complaints into numbers took over 40 minutes on a laptop.
 
-## What the baseline does
+## What the final model does
 
 It scores words and two-word phrases by how strongly they point to each product, then adds up the evidence. It has
-300,000 such features and trains on a laptop in minutes. Its strongest clues are easy to read: "escrow" for
-mortgages, "zelle" for money transfers, "mohela" for student loans.
+300,000 such features. The baseline works the same way; the SVM differs in learning mostly from the borderline
+complaints. Its strongest clues are easy to read: "escrow" for mortgages, "coinbase" and "zelle" for money transfers,
+"mohela" for student loans. The saved model is 29 MB.
 
 ## Scores by product
 
 | Product | Main test: F1 | 2026 test: F1 | Complaints in main test |
 |---|---|---|---|
-| Mortgage | 0.89 | 0.92 | 3,447 |
-| Credit reporting | 0.88 | 0.21 | 38,259 |
-| Checking or savings account | 0.80 | 0.79 | 10,157 |
-| Credit card | 0.77 | 0.80 | 9,458 |
-| Student loan | 0.77 | 0.83 | 1,659 |
-| Vehicle loan or lease | 0.76 | 0.80 | 2,919 |
-| Debt collection | 0.75 | 0.81 | 14,718 |
-| Money transfer or virtual currency | 0.71 | 0.70 | 5,018 |
-| Payday, title or personal loan | 0.62 | 0.62 | 2,039 |
-| Prepaid card | 0.61 | 0.53 | 866 |
-| Debt or credit management | 0.28 | 0.32 | 518 |
+| Mortgage | 0.89 | 0.94 | 3,447 |
+| Credit reporting | 0.87 | 0.35 | 38,259 |
+| Checking or savings account | 0.79 | 0.79 | 10,157 |
+| Student loan | 0.78 | 0.91 | 1,659 |
+| Credit card | 0.77 | 0.83 | 9,458 |
+| Debt collection | 0.77 | 0.86 | 14,718 |
+| Vehicle loan or lease | 0.76 | 0.85 | 2,919 |
+| Money transfer or virtual currency | 0.72 | 0.71 | 5,018 |
+| Payday, title or personal loan | 0.64 | 0.68 | 2,039 |
+| Prepaid card | 0.63 | 0.58 | 866 |
+| Debt or credit management | 0.37 | 0.44 | 518 |
 
-Credit reporting falls to 0.21 in 2026 because the product became rare, not because the model stopped recognizing
-it: it still finds 93% of those complaints. With only 1,816 left, the complaints wrongly given that label now
-outnumber the right ones.
+Credit reporting falls to 0.35 in 2026 because the product became rare, not because the model stopped recognizing
+it: it still finds 84% of those complaints, the same as before. With only 1,816 left, the complaints wrongly given
+that label now outnumber the right ones.
 
-## What the baseline gets wrong
+## What the final model gets wrong
 
-- **Products that overlap.** The most common mix-up is credit reporting against debt collection. A complaint about a
-  wrong debt on a credit report fits both, and the customer picked one. The right product is among the model's first
-  two choices 93.5% of the time.
-- **Rare products.** It finds only 17% of debt or credit management complaints. The category has 3,144 training
+- **Products that overlap.** The most common mix-up is credit reporting against debt collection, 28% of all errors in
+  the main test. A complaint about a wrong debt on a credit report fits both, and the customer picked one. The right
+  product is among the model's first two choices 93.0% of the time.
+- **Rare products.** It finds only 27% of debt or credit management complaints. The category has 3,144 training
   examples and shares its vocabulary with debt collection.
-- **Its confidence is informative.** When it is at least 90% sure (46% of the main test) it is right 94% of the time.
-  Below 50% it is right 50% of the time, so those complaints should go to a person.
+- **Its confidence is informative.** When it is at least 90% sure (33% of the main test) it is right 95% of the time,
+  and the same holds in 2026. Below 50% it is right 46% of the time, so those complaints should go to a person.
 
 ## Limits
 
@@ -124,9 +130,11 @@ outnumber the right ones.
 
 ```bash
 uv run complaint-radar classifier-data
-uv run complaint-radar classifier-baseline
-uv run complaint-radar classifier-embed      # downloads a 134 MB language model
+uv run complaint-radar classifier-svm           # the final model
+uv run complaint-radar classifier-baseline      # about 20 minutes
+uv run complaint-radar classifier-embed         # downloads a 134 MB language model
 uv run complaint-radar classifier-network
+uv run complaint-radar classifier-alternatives  # Naive Bayes and gradient boosting
 ```
 
 Each run's settings and scores are recorded with MLflow in `data/mlflow.db`.
