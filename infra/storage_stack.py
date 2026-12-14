@@ -98,6 +98,16 @@ TABLES: dict[str, dict[str, str]] = {
         "closed_with_relief": "bigint",
         "deposits_usd": "bigint",
     },
+    "mart_company_jumps": {
+        "company": "string",
+        "month_received": "date",
+        "complaints": "bigint",
+        "expected_complaints": "bigint",
+        "is_checked": "boolean",
+        "is_jump": "boolean",
+        "main_product": "string",
+        "companies_jumping": "bigint",
+    },
     "mart_state_rates": {
         "state_code": "string",
         "state_name": "string",

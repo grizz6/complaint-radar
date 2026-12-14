@@ -24,7 +24,7 @@ every chart and where it can mislead.
 | 1 | Daily pipeline on AWS (S3, Lambda, Glue, Athena) with cost and failure alerts | Live |
 | 2 | Tested SQL models in dbt: clean tables, company matching, size-adjusted results | Live, rebuilt daily |
 | 3 | Tableau dashboard | [Live](https://public.tableau.com/app/profile/grishma.gajurel2394/viz/ComplaintRadar_17972048001850/Companyranking) |
-| 4 | [Complaint classifier](docs/classifier.md) and unusual jumps in complaints per company | Classifier done; jumps are next |
+| 4 | [Complaint classifier](docs/classifier.md) and [unusual jumps in complaints](docs/jumps.md) per company | Done |
 | 5 | Statistical study of a complaint category change | Planned |
 | 6 | Public website with bank lookup and a live classifier demo | Planned |
 

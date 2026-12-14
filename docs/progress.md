@@ -111,3 +111,6 @@
   0.666), so the simple model still leads.
 - **Classifier finished (2026-12-13):** the project uses the simple model. Training of a larger one, DistilBERT, was
   started and stopped after about 15 minutes of an expected three hours, so it has no result.
+- **Unusual jumps (2026-12-13):** a new SQL table flags months when a company received at least 1.5 times its expected
+  complaints and at least 50 more. On 2023 to October 2026 it caught 95% of made-up doublings while flagging 2.1% of
+  months. Built and tested on the laptop; publishing it daily needs a deployment. See the [report](jumps.md).

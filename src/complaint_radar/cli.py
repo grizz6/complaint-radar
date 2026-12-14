@@ -125,6 +125,15 @@ def classifier_network() -> None:
     _log_scores(train_network())
 
 
+@app.command()
+def jump_backtest() -> None:
+    """Check how well the complaint jump rule works on past months."""
+    from complaint_radar.jumps import backtest
+
+    for period, results in backtest().items():
+        log.info("%s: %s", period, ", ".join(f"{k} {v:.3g}" for k, v in results.items()))
+
+
 def _log_scores(results: dict[str, Any]) -> None:
     for split in ("test", "test_2026"):
         scores = results[split]
