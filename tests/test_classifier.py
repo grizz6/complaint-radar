@@ -6,14 +6,17 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import duckdb
+import joblib
 import numpy as np
 import pytest
 
+from complaint_radar.classifier.alternatives import train_alternatives
 from complaint_radar.classifier.baseline import make_vectorizer, train_baseline
 from complaint_radar.classifier.dataset import build_dataset, load_split
 from complaint_radar.classifier.embed import embed_splits, load_embedded
 from complaint_radar.classifier.evaluate import match_mix, score
 from complaint_radar.classifier.network import make_network, train_network
+from complaint_radar.classifier.svm import train_svm
 
 LETTER = "Please remove these accounts from my credit file because they do not belong to me. " * 3
 WORDS = ["apple", "river", "stone", "cloud", "maple", "tiger", "piano", "lemon", "eagle", "ocean"]
@@ -132,6 +135,32 @@ def test_baseline_learns_and_records_its_run(tmp_path: Path) -> None:
     )
     assert results["test"]["macro_f1"] == 1
     assert model_path.exists()
+
+
+def test_final_model_learns_and_reports_its_confidence(tmp_path: Path) -> None:
+    model_path = tmp_path / "svm.joblib"
+    results = train_svm(
+        topic_dataset(tmp_path), model_path, f"sqlite:///{tmp_path / 'mlflow.db'}", min_df=1
+    )
+    assert results["test"]["macro_f1"] == 1
+    saved = joblib.load(model_path)
+    words = saved["vectorizer"].transform(["my problem is with the escrow on my home loan"])
+    chances = saved["model"].predict_proba(words)[0]
+    confidence = dict(zip(saved["model"].classes_, chances, strict=True))
+    assert confidence["Mortgage"] > confidence["Credit card"]
+    assert sum(confidence.values()) == pytest.approx(1)
+
+
+def test_alternatives_learn_and_record_their_runs(tmp_path: Path) -> None:
+    dataset = topic_dataset(tmp_path)
+    embed_splits(dataset, tmp_path / "embeddings", fake_encoder)
+    results = train_alternatives(
+        dataset, tmp_path / "embeddings", f"sqlite:///{tmp_path / 'mlflow.db'}", min_df=1
+    )
+    assert list(results) == ["naive_bayes", "gradient_boosting"]
+    assert results["naive_bayes"]["test"]["macro_f1"] == 1
+    # Trees need at least 20 examples per branch, more than this tiny set allows.
+    assert 0 < results["gradient_boosting"]["test"]["macro_f1"] <= 1
 
 
 def test_network_learns_and_records_its_run(tmp_path: Path) -> None:

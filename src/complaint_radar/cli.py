@@ -126,6 +126,24 @@ def classifier_network() -> None:
 
 
 @app.command()
+def classifier_svm() -> None:
+    """Train and score the final complaint classifier."""
+    from complaint_radar.classifier.svm import train_svm
+
+    _log_scores(train_svm())
+
+
+@app.command()
+def classifier_alternatives() -> None:
+    """Train and score Naive Bayes and gradient boosting (run embed first)."""
+    from complaint_radar.classifier.alternatives import train_alternatives
+
+    for name, results in train_alternatives().items():
+        log.info("%s", name)
+        _log_scores(results)
+
+
+@app.command()
 def jump_backtest() -> None:
     """Check how well the complaint jump rule works on past months."""
     from complaint_radar.jumps import backtest
