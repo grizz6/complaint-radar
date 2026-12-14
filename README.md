@@ -25,7 +25,7 @@ every chart and where it can mislead.
 | 2 | Tested SQL models in dbt: clean tables, company matching, size-adjusted results | Live, rebuilt daily |
 | 3 | Tableau dashboard | [Live](https://public.tableau.com/app/profile/grishma.gajurel2394/viz/ComplaintRadar_17972048001850/Companyranking) |
 | 4 | [Complaint classifier](docs/classifier.md) and [unusual jumps in complaints](docs/jumps.md) per company | Done |
-| 5 | Statistical study of a complaint category change | Planned |
+| 5 | [Statistical study](docs/form_change.md): did the new complaint form in August 2023 shift the numbers? | Done |
 | 6 | Public website with bank lookup and a live classifier demo | Planned |
 
 Details: [progress](docs/progress.md), [architecture](docs/architecture.md),
@@ -80,5 +80,5 @@ Data files are never committed. Tests that need the local samples skip when they
 
 ## Built with
 
-Python, DuckDB, scikit-learn, PyTorch, dbt, AWS CDK, Tableau, uv and pytest, with [Claude Code](https://claude.com/claude-code) and Grok Build as AI
+Python, DuckDB, scikit-learn, statsmodels, PyTorch, dbt, AWS CDK, Tableau, uv and pytest, with [Claude Code](https://claude.com/claude-code) and Grok Build as AI
 pair programmers.

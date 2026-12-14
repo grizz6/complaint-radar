@@ -122,3 +122,10 @@
   first run in AWS took 12 seconds, passed all 35 data tests and peaked at 992 MB. Read back through Athena, the table
   has the same 4,777 rows and 97 jumps as the local build; 12 recent months differ by 1 to 3 complaints because AWS
   holds newer data.
+
+## Phase 5
+
+- **Form change study (2026-12-14):** an interrupted time series on weekly complaints around August 25, 2023, with rules
+  committed before any estimate. Debt or credit management dropped about 62% when its options moved on the form; no
+  clear effect was shown for most other products. Tests on 44 fake dates showed that standard 95% ranges are too narrow
+  for this data. See the [report](form_change.md).

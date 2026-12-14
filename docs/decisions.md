@@ -67,3 +67,5 @@
 | 2026-12-14 | A linear SVM replaces logistic regression as the final classifier | Griz's choice. It ties on validation, holds up better in 2026, trains in minutes and gives the same result every time |
 | 2026-12-14 | The final classifier is not adjusted to the 2025 product mix | The mix of future complaints is unknown, and every model adjusted to 2025 dropped in 2026 |
 | 2026-12-14 | The baseline trains in full precision with a strict stopping rule | The stored column order alone changed where training stopped, which was enough to swap two nearly tied versions |
+| 2026-12-14 | Phase 5 studies the August 2023 form change instead of a 2026 one | The 2026 update added one issue, "Debanking"; August 2023 retired three product names and moved several options |
+| 2026-12-14 | Study rules were committed before estimating, and every jump is compared with 44 fake dates | It prevents choosing the rule that gives the nicest result, and standard error ranges proved too narrow |
