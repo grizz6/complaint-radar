@@ -1,8 +1,8 @@
 # Complaint classifier
 
 A model reads the text of a complaint and predicts which of the CFPB's 11 products it is about. A bank could use
-it to send a complaint to the right team. Three models will be compared on the same tests; the first, the simple
-baseline, is done.
+it to send a complaint to the right team. Three models are compared on the same tests. The first two are done, and
+the simple one leads.
 
 ## Results so far
 
@@ -10,7 +10,7 @@ baseline, is done.
 |---|---|---|---|---|
 | Always guess the most common product | 0.055 | 43.0% | 0.038 | 26.2% |
 | **Word weights and logistic regression** | **0.713** | **81.4%** | **0.666** | **74.5%** |
-| Small neural network on ready-made text embeddings | Planned | | | |
+| Small neural network on ready-made text embeddings | 0.707 | 81.5% | 0.656 | 73.7% |
 | DistilBERT adjusted to these complaints | Planned | | | |
 
 **Macro F1** is the main score. It gives all 11 products equal weight, so a model cannot look good by ignoring the
@@ -54,6 +54,30 @@ The chosen version stays, because picking a winner by its test score would make 
 that assuming the 2025 mix backfires when the mix changes. To be convincing, a neural network should beat the
 higher figures, 0.723 and 0.707.
 
+## What the first neural network does
+
+A ready-made language model (`bge-small-en-v1.5`, free and openly licensed) turns each complaint into 384 numbers
+that capture its meaning. A small network with 101,387 weights then learns which numbers point to which product.
+It trains on the same complaints as the baseline, and its settings are chosen on the same validation set. Because
+training starts from random weights, every setting is trained three times and the scores are averages.
+
+**It did not beat the baseline.** It is slightly behind on macro F1 in both tests and level on accuracy in the main
+test. The three trainings ranged from 0.703 to 0.712 on the main test, against 0.713 for the baseline, so the gap is
+small but points the same way in 2026 (0.650 to 0.662, against 0.666).
+
+Like the baseline, the chosen version is adjusted to the 2025 product mix, and that costs it in 2026. Without the
+adjustment, the first of the three networks scores 0.715 and 0.699. That is still below the unadjusted baseline
+(0.723 and 0.707).
+
+Likely reasons, which have not been tested separately:
+
+- The product is often named outright. Words such as "escrow" or "mohela" settle the question, and the baseline sees
+  each of them directly, while 384 numbers have to summarize the whole text.
+- The language model was trained on general text and was not adjusted to complaints. The next model will be.
+- It reads the first 512 word pieces. In a sample, 14% of complaints were longer.
+
+It is also the costlier option: turning 528,305 complaints into numbers took over 40 minutes on a laptop.
+
 ## What the baseline does
 
 It scores words and two-word phrases by how strongly they point to each product, then adds up the evidence. It has
@@ -80,7 +104,7 @@ Credit reporting falls to 0.21 in 2026 because the product became rare, not beca
 it: it still finds 93% of those complaints. With only 1,816 left, the complaints wrongly given that label now
 outnumber the right ones.
 
-## What it gets wrong
+## What the baseline gets wrong
 
 - **Products that overlap.** The most common mix-up is credit reporting against debt collection. A complaint about a
   wrong debt on a credit report fits both, and the customer picked one. The right product is among the model's first
@@ -100,6 +124,8 @@ outnumber the right ones.
 ```bash
 uv run complaint-radar classifier-data
 uv run complaint-radar classifier-baseline
+uv run complaint-radar classifier-embed      # downloads a 134 MB language model
+uv run complaint-radar classifier-network
 ```
 
 Each run's settings and scores are recorded with MLflow in `data/mlflow.db`.

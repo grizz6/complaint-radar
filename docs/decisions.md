@@ -59,3 +59,5 @@
 | 2026-12-13 | Macro F1 is the main classifier score | Accuracy rewards ignoring the rare products |
 | 2026-12-13 | Training is capped at 30,000 complaints per product; tests keep the real mix | Credit reporting would otherwise dominate, and the neural networks can train on the same set on a laptop |
 | 2026-12-13 | Keep the baseline settings chosen on validation although the runner-up scored higher on the tests | Choosing by test score would make the test meaningless; both results are reported |
+| 2026-12-13 | Text embeddings from `bge-small-en-v1.5`, at a pinned revision | Free, MIT licensed, 134 MB, reads up to 512 word pieces and runs on a laptop; pinning makes results repeatable |
+| 2026-12-13 | Neural networks are trained three times per setting and reported as averages | Random starting weights move the score by about 0.01, as much as the gap between models |

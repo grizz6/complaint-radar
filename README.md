@@ -24,7 +24,7 @@ every chart and where it can mislead.
 | 1 | Daily pipeline on AWS (S3, Lambda, Glue, Athena) with cost and failure alerts | Live |
 | 2 | Tested SQL models in dbt: clean tables, company matching, size-adjusted results | Live, rebuilt daily |
 | 3 | Tableau dashboard | [Live](https://public.tableau.com/app/profile/grishma.gajurel2394/viz/ComplaintRadar_17972048001850/Companyranking) |
-| 4 | [Complaint classifier](docs/classifier.md): simple baseline against neural networks | Baseline done, neural networks next |
+| 4 | [Complaint classifier](docs/classifier.md): simple baseline against neural networks | Baseline and first neural network done; the baseline leads |
 | 5 | Statistical study of a complaint category change | Planned |
 | 6 | Public website with bank lookup and a live classifier demo | Planned |
 
@@ -80,5 +80,5 @@ Data files are never committed. Tests that need the local samples skip when they
 
 ## Built with
 
-Python, DuckDB, dbt, AWS CDK, Tableau, uv and pytest, with [Claude Code](https://claude.com/claude-code) and Grok Build as AI
+Python, DuckDB, scikit-learn, PyTorch, dbt, AWS CDK, Tableau, uv and pytest, with [Claude Code](https://claude.com/claude-code) and Grok Build as AI
 pair programmers.
