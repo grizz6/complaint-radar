@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import importlib
 import logging
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 from rich.logging import RichHandler
@@ -106,7 +106,26 @@ def classifier_baseline() -> None:
     """Train and score the simple complaint classifier."""
     from complaint_radar.classifier.baseline import train_baseline
 
-    results = train_baseline()
+    _log_scores(train_baseline())
+
+
+@app.command()
+def classifier_embed() -> None:
+    """Turn every complaint text into numbers (about half an hour on a laptop)."""
+    from complaint_radar.classifier.embed import embed_splits
+
+    embed_splits()
+
+
+@app.command()
+def classifier_network() -> None:
+    """Train and score the small neural network."""
+    from complaint_radar.classifier.network import train_network
+
+    _log_scores(train_network())
+
+
+def _log_scores(results: dict[str, Any]) -> None:
     for split in ("test", "test_2026"):
         scores = results[split]
         log.info("%s: macro F1 %.3f, accuracy %.3f", split, scores["macro_f1"], scores["accuracy"])

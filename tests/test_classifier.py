@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 
 import duckdb
@@ -10,7 +11,9 @@ import pytest
 
 from complaint_radar.classifier.baseline import make_vectorizer, train_baseline
 from complaint_radar.classifier.dataset import build_dataset, load_split
+from complaint_radar.classifier.embed import embed_splits, load_embedded
 from complaint_radar.classifier.evaluate import match_mix, score
+from complaint_radar.classifier.network import make_network, train_network
 
 LETTER = "Please remove these accounts from my credit file because they do not belong to me. " * 3
 WORDS = ["apple", "river", "stone", "cloud", "maple", "tiger", "piano", "lemon", "eagle", "ocean"]
@@ -101,7 +104,7 @@ def test_hidden_personal_details_are_not_features() -> None:
     assert not [f for f in vectorizer.get_feature_names_out() if "xx" in f]
 
 
-def test_baseline_learns_and_records_its_run(tmp_path: Path) -> None:
+def topic_dataset(folder: Path) -> Path:
     topics = {"Mortgage": "escrow and home loan servicer", "Credit card": "card annual fee charge"}
     days = ("2024-01-01", "2025-08-01", "2025-11-01", "2026-02-01")
     rows = [
@@ -110,9 +113,55 @@ def test_baseline_learns_and_records_its_run(tmp_path: Path) -> None:
         for k, d in enumerate(days)
         for w in WORDS
     ]
-    dataset = tmp_path / "out.parquet"
-    build_dataset(write(tmp_path / "in.parquet", rows), dataset)
+    dataset = folder / "out.parquet"
+    build_dataset(write(folder / "in.parquet", rows), dataset)
+    return dataset
+
+
+def fake_encoder(texts: Sequence[str]) -> np.ndarray:
+    """Stand in for the language model, which tests must not download."""
+    rng = np.random.default_rng(0)
+    signal = np.array([[1.0, 0.0] if "escrow" in t else [0.0, 1.0] for t in texts])
+    return np.hstack([signal, rng.normal(0, 0.1, (len(texts), 6))]).astype(np.float16)
+
+
+def test_baseline_learns_and_records_its_run(tmp_path: Path) -> None:
     model_path = tmp_path / "model.joblib"
-    results = train_baseline(dataset, model_path, f"sqlite:///{tmp_path / 'mlflow.db'}", min_df=1)
+    results = train_baseline(
+        topic_dataset(tmp_path), model_path, f"sqlite:///{tmp_path / 'mlflow.db'}", min_df=1
+    )
     assert results["test"]["macro_f1"] == 1
     assert model_path.exists()
+
+
+def test_network_learns_and_records_its_run(tmp_path: Path) -> None:
+    dataset, model_path = topic_dataset(tmp_path), tmp_path / "network.pt"
+    embed_splits(dataset, tmp_path / "embeddings", fake_encoder)
+    results = train_network(
+        dataset, tmp_path / "embeddings", model_path, f"sqlite:///{tmp_path / 'mlflow.db'}"
+    )
+    assert results["test"]["macro_f1"] == 1
+    assert len(results["test"]["macro_f1_by_seed"]) == 3
+    assert model_path.exists()
+
+
+def test_embeddings_are_reused_only_for_the_same_texts(tmp_path: Path) -> None:
+    dataset = topic_dataset(tmp_path)
+    embed_splits(dataset, tmp_path / "embeddings", fake_encoder)
+
+    def refuse(texts: Sequence[str]) -> np.ndarray:
+        raise AssertionError("up-to-date embeddings were made again")
+
+    embed_splits(dataset, tmp_path / "embeddings", refuse)
+    vectors, products = load_embedded("test", dataset, tmp_path / "embeddings")
+    assert len(vectors) == len(products) == 20
+
+    rows = [("1", "2025-11-01", "Mortgage", "A different complaint about an escrow account")]
+    build_dataset(write(tmp_path / "other.parquet", rows), dataset)
+    with pytest.raises(ValueError, match="out of date"):
+        load_embedded("test", dataset, tmp_path / "embeddings")
+
+
+def test_network_has_about_100_thousand_weights() -> None:
+    network = make_network(inputs=384, outputs=11, dropout=0.1)
+    assert sum(p.numel() for p in network.parameters()) == 101_387
