@@ -1,8 +1,13 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { App, Home } from "./App";
-import { change, ordinal, rate, type Ranking, type Summary } from "./data";
+import { App } from "./App";
+import { CompanyPage } from "./CompanyPage";
+import { ComparePage } from "./ComparePage";
+import { change, ordinal, rate, share, type Companies, type Ranking, type Summary } from "./data";
 import { findings } from "./findings";
+import { Home } from "./Home";
+import { ticks } from "./MonthlyChart";
+import { compareLink, parseRoute, slugOf } from "./routes";
 
 afterEach(() => {
   cleanup();
@@ -35,9 +40,29 @@ const summary: Summary = {
     row("Odd Bank", 50, 1, { rank: null, not_ranked_reason: "Too few complaints" }),
   ],
   responses: [
-    { company: "Giant Bank", closed_complaints: 9000, on_time_pct: 99.9 },
-    { company: "Small Bank", closed_complaints: 1000, on_time_pct: 95.5 },
+    { company: "Giant Bank", closed_complaints: 9000, on_time_pct: 99.9, relief_pct: 20 },
+    { company: "Small Bank", closed_complaints: 1000, on_time_pct: 95.5, relief_pct: 5 },
   ],
+};
+
+const month = (iso: string, complaints: number, is_jump = false) => ({
+  month: iso,
+  complaints,
+  expected: 100,
+  is_jump,
+  main_product: is_jump ? "Mortgage" : null,
+  companies_jumping: is_jump ? 3 : 0,
+});
+
+const companies: Companies = {
+  "Giant Bank": {
+    history: [month("2026-01-01", 110), month("2026-02-01", 400, true), month("2026-03-01", 120)],
+    products: [
+      { product: "Mortgage", complaints: 8950 },
+      { product: "Credit card", complaints: 30 },
+      { product: "Student loan", complaints: 20 },
+    ],
+  },
 };
 
 function order(): (string | null)[] {
@@ -86,10 +111,71 @@ test("numbers read naturally", () => {
     "1st 2nd 3rd 4th 11th 12th 21st 23rd",
   );
   expect([rate(741.4), rate(9.85)]).toEqual(["741", "9.8"]);
+  expect([share(99.97), share(100)]).toEqual(["99.9%", "100%"]);
   expect([change(17.7), change(-7.6), change(0.2), change(null)]).toEqual([
     "Up 18%",
     "Down 8%",
     "No change",
     "No earlier data",
   ]);
+});
+
+test("a company page shows its ranks, jumps and products", () => {
+  render(<CompanyPage summary={summary} companies={companies} slug="giant-bank" />);
+  const text = screen.getByRole("main").textContent!;
+  expect(text).toContain("9,000 complaints from November 2025 to October 2026");
+  expect(text).toContain("3rd of 3");
+  expect(text).toContain("1 unusual jump since January 2026");
+  expect(text).toContain("answered 99.9% of 9,000 closed complaints on time");
+  // Two products under 1% are added together.
+  expect(text).toContain("Everything else50");
+});
+
+test("the arrow keys read the chart month by month", () => {
+  render(<CompanyPage summary={summary} companies={companies} slug="giant-bank" />);
+  const chart = screen.getByRole("img");
+  fireEvent.keyDown(chart, { key: "ArrowLeft" });
+  fireEvent.keyDown(chart, { key: "ArrowLeft" });
+  expect(screen.getByRole("status").textContent).toBe("400 in Feb 2026Unusual jump: 100 expected");
+});
+
+test("a company without a rank shows the reason instead of a number", () => {
+  render(<CompanyPage summary={summary} companies={companies} slug="odd-bank" />);
+  expect(screen.getAllByText("Not ranked")).toHaveLength(3);
+  expect(screen.getAllByText("No size figure for this measure")).toHaveLength(2);
+  expect(screen.getByText("Too few complaints")).toBeTruthy();
+});
+
+test("an unknown company points back to the list", () => {
+  render(<CompanyPage summary={summary} companies={companies} slug="nobody" />);
+  expect(screen.getByText(/not in the data/)).toBeTruthy();
+});
+
+test("comparing keeps each company once and offers a third", () => {
+  render(
+    <ComparePage summary={summary} companies={companies} slugs={["giant-bank", "odd-bank"]} />,
+  );
+  expect(screen.getAllByRole("combobox")).toHaveLength(3);
+  expect(screen.getByText("Not ranked: Too few complaints")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Third company"), { target: { value: "Small Bank" } });
+  expect(location.hash).toBe("#/compare/giant-bank/odd-bank/small-bank");
+});
+
+test("addresses survive a round trip", () => {
+  expect(["M&T Bank", "U.S. Bank", "Rocket Mortgage (with Mr. Cooper)"].map(slugOf)).toEqual([
+    "mt-bank",
+    "us-bank",
+    "rocket-mortgage-with-mr-cooper",
+  ]);
+  expect(parseRoute(compareLink(["Ally", "Ally", "PNC"]))).toEqual({
+    page: "compare",
+    slugs: ["ally", "pnc"],
+  });
+  expect(parseRoute("")).toEqual({ page: "home" });
+});
+
+test("the chart axis uses round numbers and always reaches the highest month", () => {
+  expect(ticks(7930)).toEqual([0, 2000, 4000, 6000, 8000]);
+  expect(ticks(95).at(-1)).toBeGreaterThanOrEqual(95);
+  expect(ticks(0)).toEqual([0, 1]);
 });

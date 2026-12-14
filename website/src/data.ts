@@ -1,7 +1,5 @@
 export type MeasureId =
-  | "all_per_billion_deposits"
-  | "checking_per_billion_deposits"
-  | "mortgage_per_1000_loans";
+  "all_per_billion_deposits" | "checking_per_billion_deposits" | "mortgage_per_1000_loans";
 
 export type Order = "count" | "size";
 
@@ -23,8 +21,28 @@ export interface Summary {
   period_start: string;
   period_end: string;
   rankings: Ranking[];
-  responses: { company: string; closed_complaints: number; on_time_pct: number }[];
+  responses: {
+    company: string;
+    closed_complaints: number;
+    on_time_pct: number;
+    relief_pct: number;
+  }[];
 }
+
+export interface MonthRow {
+  month: string;
+  complaints: number;
+  expected: number;
+  is_jump: boolean;
+  main_product: string | null;
+  companies_jumping: number;
+}
+
+/** The shape of companies.json: five years of history and the latest 12 months by product. */
+export type Companies = Record<
+  string,
+  { history: MonthRow[]; products: { product: string; complaints: number }[] }
+>;
 
 interface Measure {
   id: MeasureId;
@@ -73,6 +91,12 @@ export function ranked(summary: Summary, measure: MeasureId, order: Order): Rank
     .sort((a, b) => value(b) - value(a) || a.company.localeCompare(b.company));
 }
 
+export function companyNames(summary: Summary): string[] {
+  return [...new Set(summary.rankings.map((row) => row.company))].sort((a, b) =>
+    a.localeCompare(b),
+  );
+}
+
 export function place(rows: Ranking[], company: string): number {
   return rows.findIndex((row) => row.company === company) + 1;
 }
@@ -90,6 +114,13 @@ export function rate(n: number): string {
   return n >= 100 ? whole(n) : n.toFixed(1);
 }
 
+/** Rounded down, so 99.97% is never shown as a perfect 100%. */
+export function share(pct: number): string {
+  return pct === 100 ? "100%" : `${(Math.floor(pct * 10) / 10).toFixed(1)}%`;
+}
+
+export const NO_SIZE = "No size figure for this measure";
+
 export function change(pct: number | null): string {
   if (pct === null) return "No earlier data";
   const rounded = Math.round(pct);
@@ -97,13 +128,15 @@ export function change(pct: number | null): string {
   return `${rounded > 0 ? "Up" : "Down"} ${Math.abs(rounded)}%`;
 }
 
-export function month(iso: string): string {
+export function month(iso: string, style: "long" | "short" = "long"): string {
   return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", {
-    month: "long",
+    month: style,
     year: "numeric",
     timeZone: "UTC",
   });
 }
+
+export const shortMonth = (iso: string) => month(iso, "short");
 
 function deposits(billions: number): string {
   return billions >= 1000

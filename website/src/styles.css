@@ -8,6 +8,7 @@
   --rule: light-dark(#cfddd7, #2c413b);
   --bar: light-dark(#1f7a63, #4fb093);
   --canary: light-dark(#ffe67a, #55490f);
+  --canary-strong: light-dark(#ffd21f, #f0c419);
   font-family: "Archivo Variable", system-ui, sans-serif;
   font-size: 1.0625rem;
   line-height: 1.5;
@@ -24,6 +25,7 @@ body {
 }
 
 main,
+header,
 footer {
   max-width: 78rem;
   margin: 0 auto;
@@ -63,6 +65,39 @@ a {
   padding-block: 20vh;
 }
 
+header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 2rem;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-top: 1.25rem;
+}
+
+header a {
+  padding-block: 0.35rem;
+  text-decoration: none;
+}
+
+header a:hover {
+  text-decoration: underline;
+}
+
+.site {
+  font-weight: 700;
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+}
+
+nav a[aria-current] {
+  box-shadow: inset 0 -3px var(--bar);
+  font-weight: 650;
+}
+
 /* The question and controls stay beside the ranking while it scrolls. */
 .lead {
   display: grid;
@@ -75,11 +110,6 @@ a {
 .controls {
   position: sticky;
   top: 2rem;
-}
-
-.site {
-  margin: 0 0 2rem;
-  font-weight: 700;
 }
 
 fieldset {
@@ -255,7 +285,7 @@ summary {
 }
 
 .ranking .amount {
-  width: 46%;
+  width: 40%;
 }
 
 /* The bar leaves room for its number, so the longest one still fits. */
@@ -322,6 +352,248 @@ summary {
 
 .reading p + p {
   margin-top: 0.9rem;
+}
+
+/* Company and compare pages: one readable column. */
+.page {
+  max-width: 62rem;
+  padding-block: 2rem 4rem;
+}
+
+.page h1 {
+  margin-top: 1.5rem;
+}
+
+.page section {
+  margin-top: 2.75rem;
+}
+
+.page h2 {
+  margin-bottom: 0.75rem;
+}
+
+.page h3 {
+  margin: 1.5rem 0 0.25rem;
+  font-size: 1.0625rem;
+}
+
+.page p {
+  max-width: 68ch;
+}
+
+.intro {
+  margin-top: 0.75rem;
+}
+
+.note {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.pickers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.picker {
+  display: grid;
+  gap: 0.3rem;
+  width: min(100%, 18rem);
+}
+
+.picker span {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+select {
+  width: 100%;
+  padding: 0.6rem 2.4rem 0.6rem 0.8rem;
+  border: 2px solid var(--ink);
+  border-radius: 0.5rem;
+  appearance: none;
+  /* Two small triangles drawn side by side make the arrow. */
+  background:
+    linear-gradient(45deg, transparent 50%, var(--ink) 50%) calc(100% - 1.3rem) 55% / 0.4rem 0.4rem
+      no-repeat,
+    linear-gradient(-45deg, transparent 50%, var(--ink) 50%) calc(100% - 0.9rem) 55% / 0.4rem 0.4rem
+      no-repeat,
+    var(--sheet);
+  text-overflow: ellipsis;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+}
+
+.measures-list {
+  margin: 0;
+  padding: 0 1.25rem;
+  background: var(--sheet);
+}
+
+.measures-list > div {
+  display: grid;
+  grid-template-columns: 14rem 1fr;
+  padding-block: 0.9rem;
+}
+
+.measures-list > div + div {
+  border-top: 1px solid var(--rule);
+}
+
+.measures-list dt {
+  padding-top: 0.2rem;
+}
+
+.measures-list dd {
+  display: grid;
+  margin: 0;
+}
+
+.figure {
+  font-size: 1.3rem;
+  font-stretch: 112%;
+  font-weight: 700;
+}
+
+.bars,
+.plain {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--sheet);
+  font-variant-numeric: tabular-nums;
+}
+
+.bars {
+  margin-bottom: 1.25rem;
+}
+
+.bars caption {
+  padding: 0 0 0.4rem;
+  text-align: left;
+}
+
+.bars :is(th, td) {
+  height: 2.5rem;
+  padding: 0.25rem 1rem;
+}
+
+.bars th {
+  width: 17rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.bars .rank {
+  width: 7rem;
+  color: var(--muted);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.bars .missing {
+  color: var(--muted);
+}
+
+.plain :is(th, td) {
+  padding: 0.5rem 1rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.plain thead th {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.plain tbody tr {
+  border-top: 1px solid var(--rule);
+}
+
+.page details {
+  margin-top: 0.75rem;
+}
+
+.page details .plain {
+  display: block;
+  margin-top: 0.75rem;
+  overflow-x: auto;
+  color: var(--ink);
+}
+
+.chart {
+  position: relative;
+  background: var(--sheet);
+}
+
+.chart svg {
+  display: block;
+  max-width: 100%;
+  touch-action: pan-y;
+}
+
+.chart .grid {
+  stroke: var(--rule);
+}
+
+.chart .tick {
+  fill: var(--muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart .line {
+  fill: none;
+  stroke: var(--bar);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.chart .cross {
+  stroke: var(--muted);
+}
+
+.chart .jump,
+.key {
+  fill: var(--canary-strong);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+.chart .dot {
+  fill: var(--bar);
+  stroke: var(--sheet);
+  stroke-width: 2;
+}
+
+.key {
+  display: inline-block;
+  width: 0.75em;
+  height: 0.75em;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--canary-strong);
+}
+
+.tooltip {
+  position: absolute;
+  top: 0.5rem;
+  margin: 0 0 0 0.75rem;
+  padding: 0.4rem 0.65rem;
+  background: var(--ink);
+  color: var(--page);
+  font-size: 0.875rem;
+  line-height: 1.35;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.tooltip.left {
+  margin-left: -0.75rem;
+  transform: translateX(-100%);
 }
 
 footer {
@@ -414,6 +686,22 @@ footer p {
 
   .ranking .change {
     width: 4.6rem;
+  }
+
+  .measures-list > div {
+    grid-template-columns: 1fr;
+  }
+
+  .bars th {
+    width: 42%;
+  }
+
+  .bars :is(th, td) {
+    padding-inline: 0.6rem;
+  }
+
+  .bars .rank {
+    width: 5.2rem;
   }
 }
 

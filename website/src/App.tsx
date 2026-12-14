@@ -1,186 +1,68 @@
-import { useEffect, useMemo, useState } from "react";
-import {
-  MEASURES,
-  month,
-  ordinal,
-  place,
-  ranked,
-  rate,
-  whole,
-  type MeasureId,
-  type Order,
-  type Summary,
-} from "./data";
-import { findings } from "./findings";
-import { RankingTable } from "./RankingTable";
+import { useEffect, useRef, useState } from "react";
+import { CompanyPage } from "./CompanyPage";
+import { ComparePage } from "./ComparePage";
+import type { Companies, Summary } from "./data";
+import { Home } from "./Home";
+import { useRoute, type Route } from "./routes";
 
 const REPO = "https://github.com/grizz6/complaint-radar";
 const DASHBOARD =
   "https://public.tableau.com/app/profile/grishma.gajurel2394/viz/ComplaintRadar_17972048001850/Companyranking";
+const PAGES = [
+  { page: "home", link: "#/", name: "Ranking" },
+  { page: "company", link: "#/company", name: "Look up a company" },
+  { page: "compare", link: "#/compare", name: "Compare" },
+] as const;
+
+async function load<T>(name: string): Promise<T> {
+  const response = await fetch(`${import.meta.env.BASE_URL}data/${name}.json`);
+  if (!response.ok) throw new Error(`${name}.json: ${response.status}`);
+  return response.json();
+}
 
 export function App() {
-  const [summary, setSummary] = useState<Summary | null>(null);
+  const route = useRoute();
+  const [data, setData] = useState<{ summary: Summary; companies: Companies } | null>(null);
   const [failed, setFailed] = useState(false);
+  const shown = useRef(route.page);
 
   useEffect(() => {
-    fetch(`${import.meta.env.BASE_URL}data/summary.json`)
-      .then((response) => {
-        if (!response.ok) throw new Error(`summary.json: ${response.status}`);
-        return response.json();
-      })
-      .then(setSummary)
+    Promise.all([load<Summary>("summary"), load<Companies>("companies")])
+      .then(([summary, companies]) => setData({ summary, companies }))
       .catch(() => setFailed(true));
   }, []);
 
-  if (failed) {
-    return (
-      <main className="message">
-        <h1>The complaint data did not load</h1>
-        <p>Check your connection, then reload the page.</p>
-      </main>
-    );
-  }
-  return summary ? <Home summary={summary} /> : <main className="message">Loading the data</main>;
-}
-
-export function Home({ summary }: { summary: Summary }) {
-  const [measureId, setMeasureId] = useState<MeasureId>("all_per_billion_deposits");
-  const [order, setOrder] = useState<Order>("count");
-  const [followed, setFollowed] = useState("JPMorgan Chase");
-
-  const measure = MEASURES.find((m) => m.id === measureId)!;
-  const byCount = useMemo(() => ranked(summary, measureId, "count"), [summary, measureId]);
-  const bySize = useMemo(() => ranked(summary, measureId, "size"), [summary, measureId]);
-  const unranked = summary.rankings.filter((r) => r.measure === measureId && r.rank === null);
-  // A company without a rank on this measure cannot be followed, so the largest takes its place.
-  const company = byCount.find((row) => row.company === followed) ?? byCount[0];
+  // A new page starts at the top. Choosing another company keeps the reader's place.
+  useEffect(() => {
+    document.title = `${PAGES.find((p) => p.page === route.page)!.name} | Complaint Radar`;
+    if (shown.current !== route.page) window.scrollTo(0, 0);
+    shown.current = route.page;
+  }, [route.page]);
 
   return (
     <>
-      <main>
-        <section className="lead">
-          <div className="controls">
-            <p className="site">Complaint Radar</p>
-            <h1>Which banks have a complaint problem for their size?</h1>
-            <p>
-              Big banks get more complaints because they have more customers. Switch the order to see
-              who stands out once size is counted.
-            </p>
-
-            <fieldset className="switch">
-              <legend>Order by</legend>
-              <label>
-                <input
-                  type="radio"
-                  name="order"
-                  checked={order === "count"}
-                  onChange={() => setOrder("count")}
-                />
-                <span>Complaint count</span>
-              </label>
-              <label>
-                <input
-                  type="radio"
-                  name="order"
-                  checked={order === "size"}
-                  onChange={() => setOrder("size")}
-                />
-                <span>For its size</span>
-              </label>
-            </fieldset>
-
-            <fieldset className="measures">
-              <legend>Complaints about</legend>
-              {MEASURES.map((m) => (
-                <label key={m.id}>
-                  <input
-                    type="radio"
-                    name="measure"
-                    checked={m.id === measureId}
-                    onChange={() => setMeasureId(m.id)}
-                  />
-                  <span>{m.name}</span>
-                </label>
-              ))}
-            </fieldset>
-
-            {company && (
-              <div className="company" aria-live="polite">
-                <h2>{company.company}</h2>
-                <p>
-                  <strong>{ordinal(place(byCount, company.company))}</strong> by count,{" "}
-                  <strong>{ordinal(place(bySize, company.company))}</strong> for its size, out of{" "}
-                  {byCount.length}.
-                </p>
-                <p>
-                  {whole(company.complaints)} {measure.complaints} and{" "}
-                  {measure.size(company.size_units)}: {rate(company.complaint_rate)}{" "}
-                  {measure.rateUnit}.
-                </p>
-                {company.has_spike_month && (
-                  <p>One month holds a large share of its complaints, so read its change with care.</p>
-                )}
-              </div>
-            )}
-          </div>
-
-          <div className="sheet">
-            <p className="period">
-              Complaints received {month(summary.period_start)} to {month(summary.period_end)}.
-              Select a company to follow it.
-            </p>
-            <RankingTable
-              rows={order === "count" ? byCount : bySize}
-              order={order}
-              rateUnit={measure.rateUnit}
-              followed={company?.company ?? ""}
-              onFollow={setFollowed}
-            />
-            <p className="caution">{measure.caution}</p>
-            {unranked.length > 0 && (
-              <details>
-                <summary>
-                  {unranked.length} {unranked.length === 1 ? "company is" : "companies are"} not ranked
-                  here
-                </summary>
-                <ul>
-                  {unranked.map((row) => (
-                    <li key={row.company}>
-                      <strong>{row.company}:</strong> {row.not_ranked_reason}
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            )}
-          </div>
-        </section>
-
-        <section className="findings">
-          <h2>What stands out</h2>
-          <dl>
-            {findings(summary).map((finding) => (
-              <div key={finding.title}>
-                <dt>{finding.title}</dt>
-                <dd>{finding.text}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-
-        <section className="reading">
-          <h2>Before you judge a bank</h2>
-          <p>
-            A complaint is one customer's account. The Consumer Financial Protection Bureau (CFPB)
-            publishes complaints without checking every fact, so a high rank is a reason to look
-            closer, not proof of wrongdoing.
-          </p>
-          <p>
-            Only large companies that could be matched to federal size records are included. Merged
-            companies, such as Discover and Capital One, count as one.
-          </p>
-        </section>
-      </main>
-
+      <header>
+        <a className="site" href="#/">
+          Complaint Radar
+        </a>
+        <nav aria-label="Pages">
+          {PAGES.map(({ page, link, name }) => (
+            <a key={page} href={link} aria-current={page === route.page ? "page" : undefined}>
+              {name}
+            </a>
+          ))}
+        </nav>
+      </header>
+      {failed ? (
+        <main className="message">
+          <h1>The complaint data did not load</h1>
+          <p>Check your connection, then reload the page.</p>
+        </main>
+      ) : data ? (
+        <Page route={route} {...data} />
+      ) : (
+        <main className="message">Loading the data</main>
+      )}
       <footer>
         <ul>
           <li>
@@ -194,10 +76,16 @@ export function Home({ summary }: { summary: Summary }) {
           </li>
         </ul>
         <p>
-          Built by Grishma Gajurel with public data from the CFPB, FDIC and HMDA. Not affiliated with
-          any agency or company shown.
+          Built by Grishma Gajurel with public data from the CFPB, FDIC and HMDA. Not affiliated
+          with any agency or company shown.
         </p>
       </footer>
     </>
   );
+}
+
+function Page({ route, ...data }: { route: Route; summary: Summary; companies: Companies }) {
+  if (route.page === "company") return <CompanyPage {...data} slug={route.slug} />;
+  if (route.page === "compare") return <ComparePage {...data} slugs={route.slugs} />;
+  return <Home summary={data.summary} />;
 }
