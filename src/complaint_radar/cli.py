@@ -152,6 +152,15 @@ def jump_backtest() -> None:
         log.info("%s: %s", period, ", ".join(f"{k} {v:.3g}" for k, v in results.items()))
 
 
+@app.command()
+def form_change() -> None:
+    """Estimate how the August 2023 complaint form shifted complaints, and draw the charts."""
+    from complaint_radar.form_change import draw_charts, study, weekly_counts
+
+    counts = weekly_counts()
+    draw_charts(counts, study(counts))
+
+
 def _log_scores(results: dict[str, Any]) -> None:
     for split in ("test", "test_2026"):
         scores = results[split]

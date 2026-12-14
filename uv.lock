@@ -613,6 +613,7 @@ infra = [
     { name = "aws-cdk-lib" },
 ]
 ml = [
+    { name = "matplotlib" },
     { name = "mlflow" },
     { name = "scikit-learn" },
     { name = "statsmodels" },
@@ -642,6 +643,7 @@ dev = [
 ]
 infra = [{ name = "aws-cdk-lib", specifier = ">=2.279" }]
 ml = [
+    { name = "matplotlib", specifier = ">=3.11.2" },
     { name = "mlflow", specifier = ">=3.18.1" },
     { name = "scikit-learn", specifier = ">=1.10.0" },
     { name = "statsmodels", specifier = ">=0.15.0" },

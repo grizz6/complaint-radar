@@ -15,7 +15,7 @@ import numpy as np
 import statsmodels.api as sm
 from statsmodels.stats.multitest import multipletests
 
-from complaint_radar.config import REPO_ROOT
+from complaint_radar.config import DOCS_DIR, REPO_ROOT
 
 log = logging.getLogger(__name__)
 
@@ -64,6 +64,18 @@ def design(before: int, after: int) -> np.ndarray:
     return np.column_stack([np.ones_like(week), week / 52, is_after, is_after * week / 52, *waves])
 
 
+def fit(
+    counts: dict[date, int], change: date, before: int, after: int
+) -> tuple[np.ndarray, np.ndarray, Any]:
+    """Fit the model and return the weekly counts, the model's columns and the fitted result."""
+    y = np.array([counts.get(change + timedelta(weeks=w), 0) for w in range(-before, after)])
+    x = design(before, after)
+    result = sm.GLM(y, x, family=sm.families.Poisson()).fit(
+        cov_type="HAC", cov_kwds={"maxlags": NEARBY_WEEKS}
+    )
+    return y, x, result
+
+
 def estimate(
     counts: dict[date, int],
     change: date = CHANGE,
@@ -71,17 +83,14 @@ def estimate(
     after: int = WEEKS_AFTER,
 ) -> dict[str, float]:
     """The jump at the change, as a share of the level expected without it."""
-    y = np.array([counts.get(change + timedelta(weeks=w), 0) for w in range(-before, after)])
-    fit = sm.GLM(y, design(before, after), family=sm.families.Poisson()).fit(
-        cov_type="HAC", cov_kwds={"maxlags": NEARBY_WEEKS}
-    )
-    low, high = fit.conf_int()[2]
+    _, _, result = fit(counts, change, before, after)
+    low, high = result.conf_int()[2]
     return {
-        "jump": float(np.expm1(fit.params[2])),
+        "jump": float(np.expm1(result.params[2])),
         "low": float(np.expm1(low)),
         "high": float(np.expm1(high)),
-        "p_value": float(fit.pvalues[2]),
-        "size": float(abs(fit.params[2])),
+        "p_value": float(result.pvalues[2]),
+        "size": float(abs(result.params[2])),
     }
 
 
@@ -119,3 +128,86 @@ def study(counts: dict[str, dict[date, int]]) -> dict[str, dict[str, Any]]:
             "passes" if result["passes"] else "does not pass",
         )
     return results
+
+
+def draw_charts(
+    counts: dict[str, dict[date, int]],
+    results: dict[str, dict[str, Any]],
+    folder: Path = DOCS_DIR / "images",
+) -> None:
+    """Save the two charts in the report."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    ink, muted, grid, blue = "#191919", "#666666", "#e4e4e4", "#257de0"
+    plt.rcParams.update({"font.family": "sans-serif", "font.size": 10, "text.color": ink})
+
+    product = "Debt or credit management"
+    y, x, result = fit(counts[product], CHANGE, WEEKS_BEFORE, WEEKS_AFTER)
+    weeks = [CHANGE + timedelta(weeks=w) for w in range(-WEEKS_BEFORE, WEEKS_AFTER)]
+    without = x.copy()
+    without[:, 2:4] = 0
+    figure, axis = plt.subplots(figsize=(8, 4.2), dpi=160)
+    axis.plot(weeks, y, color="#b5b5b5", linewidth=1, label="Complaints each week")
+    axis.plot(weeks[:WEEKS_BEFORE], result.fittedvalues[:WEEKS_BEFORE], color=blue, linewidth=2)
+    axis.plot(
+        weeks[WEEKS_BEFORE:],
+        result.fittedvalues[WEEKS_BEFORE:],
+        color=blue,
+        linewidth=2,
+        label="Model",
+    )
+    axis.plot(
+        weeks[WEEKS_BEFORE:],
+        result.predict(without)[WEEKS_BEFORE:],
+        color=blue,
+        linewidth=2,
+        linestyle=(0, (2, 2)),
+        label="Model, if the form had not changed",
+    )
+    axis.axvline(CHANGE, color=muted, linewidth=1.5, linestyle=(0, (6, 4)))
+    axis.set_ylim(0, None)
+    top = axis.get_ylim()[1]
+    axis.text(CHANGE - timedelta(days=8), top * 0.97, "New form", color=muted, ha="right", va="top")
+    axis.set_title(
+        f"{product} complaints dropped when the form changed",
+        loc="left",
+        fontweight="bold",
+        pad=34,
+    )
+    axis.legend(loc="lower left", bbox_to_anchor=(0, 1), ncols=3, frameon=False, borderaxespad=0.3)
+    axis.grid(axis="y", color=grid, linewidth=0.8)
+    _finish(figure, axis, muted, folder / "form_change_debt_management.png")
+
+    order = sorted(results, key=lambda p: results[p]["jump"])
+    figure, axis = plt.subplots(figsize=(8, 5), dpi=160)
+    for row, name in enumerate(order):
+        low, high = np.percentile(results[name]["fake_jumps"], [2.5, 97.5]) * 100
+        axis.plot([low, high], [row, row], color="#d4d4d4", linewidth=9, solid_capstyle="round")
+        jump = results[name]["jump"] * 100
+        axis.plot(jump, row, "o", color=blue, markersize=9, markeredgecolor="white")
+        axis.annotate(
+            f"{jump:+.0f}%", (jump, row), (0, 8), textcoords="offset points", ha="center", size=9
+        )
+    axis.plot([], [], color="#d4d4d4", linewidth=9, label="Usual range on dates with no change")
+    axis.plot([], [], "o", color=blue, markersize=9, label="Jump when the form changed")
+    axis.axvline(0, color=muted, linewidth=1)
+    axis.set_yticks(range(len(order)), order)
+    axis.set_ylim(-0.6, len(order) - 0.3)
+    axis.xaxis.set_major_formatter(lambda value, _: f"{value:+.0f}%" if value else "0%")
+    axis.set_title(
+        "Most jumps are no larger than on ordinary dates", loc="left", fontweight="bold", pad=34
+    )
+    axis.legend(loc="lower left", bbox_to_anchor=(0, 1), ncols=2, frameon=False, borderaxespad=0.3)
+    axis.grid(axis="x", color=grid, linewidth=0.8)
+    _finish(figure, axis, muted, folder / "form_change_all_products.png")
+
+
+def _finish(figure: Any, axis: Any, muted: str, path: Path) -> None:
+    axis.set_axisbelow(True)
+    axis.spines[["top", "right", "left", "bottom"]].set_visible(False)
+    axis.tick_params(colors=muted, length=0)
+    figure.savefig(path, bbox_inches="tight", facecolor="white")
+    log.info("Saved %s", path.name)
