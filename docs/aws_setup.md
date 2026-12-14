@@ -105,7 +105,7 @@ cd infra && npm ci && npx cdk diff --method=template --profile complaint-radar
 | Piece | What it does |
 |---|---|
 | S3 bucket | Private and encrypted, HTTPS only. `athena-results/` is deleted after 7 days, `processed/` and `state/` are kept |
-| Glue database `complaint_radar` | Table definitions for complaints, FDIC institutions, HMDA lender volumes, state population and the four result tables |
+| Glue database `complaint_radar` | Table definitions for complaints, FDIC institutions, HMDA lender volumes, state population and the five result tables |
 | Athena workgroup `complaint-radar` | Stops any query that would scan more than 1 GB |
 | Policy `complaint-radar-cdk-execution` | Limits what CloudFormation may change to this project's resources, in place of CDK's default administrator access |
 | Policy `complaint-radar-boundary` | The most any role created for this project may do |

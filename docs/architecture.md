@@ -31,7 +31,7 @@ flowchart LR
 | Compute | One Python Lambda, no VPC | No NAT gateway and no hourly charge; DuckDB processes the full file within 3 GB of memory and 10 GB of temporary disk |
 | Schedule | EventBridge Scheduler, once a day | Free tier covers it |
 | Incremental logic | Read the CFPB's full daily file, fingerprint every month, and replace only the months that changed | Captures late complaints, response updates and withdrawals of any age. See the decision log for the measurements behind this |
-| Results | After the complaints, the same Lambda runs the dbt models and all data tests with DuckDB, then publishes four result tables | One set of SQL for laptop, CI and AWS. Takes seconds, adds no service, and a failed test stops publishing |
+| Results | After the complaints, the same Lambda runs the dbt models and all data tests with DuckDB, then publishes five result tables | One set of SQL for laptop, CI and AWS. Takes seconds, adds no service, and a failed test stops publishing |
 | Data checks | Reject the file if columns change, IDs repeat, dates are missing or stale, a month disappears, or rows drop by more than 1% | A bad source file never reaches the published table |
 | Catalog and query | Glue Data Catalog tables, Athena workgroup with a bytes-scanned-per-query limit | Pay per query; the cap prevents a runaway scan |
 | Partitions | Partition projection on `year` and `month` | Athena derives the month folders from a rule, so there is no crawler or per-month catalog update |

@@ -113,8 +113,12 @@
   started and stopped after about 15 minutes of an expected three hours, so it has no result.
 - **Unusual jumps (2026-12-13):** a new SQL table flags months when a company received at least 1.5 times its expected
   complaints and at least 50 more. On 2023 to October 2026 it caught 95% of made-up doublings while flagging 2.1% of
-  months. Built and tested on the laptop; publishing it daily needs a deployment. See the [report](jumps.md).
+  months. See the [report](jumps.md).
 - **Final classifier (2026-12-14):** Griz chose a linear SVM after a comparison with Naive Bayes, gradient boosting and
   the earlier models. It reaches a macro F1 of 0.726 on the main test and 0.723 on 2026. The baseline was retrained
   after its first run proved to have stopped early; it now scores 0.722 and 0.706 instead of 0.713 and 0.666. See the
   [classifier report](classifier.md).
+- **Jumps table live (2026-12-14):** deployed as the fifth result table, with no change to permissions or schedule. The
+  first run in AWS took 12 seconds, passed all 35 data tests and peaked at 992 MB. Read back through Athena, the table
+  has the same 4,777 rows and 97 jumps as the local build; 12 recent months differ by 1 to 3 complaints because AWS
+  holds newer data.
