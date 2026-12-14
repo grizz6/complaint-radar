@@ -109,3 +109,5 @@
 - **First neural network (2026-12-13):** a 101,387-weight network on ready-made text embeddings reached a macro F1 of
   0.707 on the main test and 0.656 on 2026, averaged over three trainings. It did not beat the baseline (0.713 and
   0.666), so the simple model still leads.
+- **Classifier finished (2026-12-13):** the project uses the simple model. Training of a larger one, DistilBERT, was
+  started and stopped after about 15 minutes of an expected three hours, so it has no result.
