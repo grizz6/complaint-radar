@@ -1,45 +1,577 @@
 {
-  "period": "November 2025 to October 2026",
-  "pages": [
-    {
-      "slug": "the-radar",
-      "name": "The radar",
-      "view": "Theradar",
-      "height": 1010,
-      "headline": "The biggest pile is not the biggest problem",
-      "lead": "Big banks collect more complaints because they have more customers. Count complaints and JPMorgan Chase is 2nd. Divide by deposits and it falls to 20th, while Bread Financial climbs from 8th to 1st."
-    },
-    {
-      "slug": "getting-worse",
-      "name": "Getting worse",
-      "view": "Gettingworse",
-      "height": 1560,
-      "headline": "21 of 23 drew more complaints for their size",
-      "lead": "Complaints grew faster than deposits almost everywhere. Huntington rose most, by 78%, though from a low start: 5.6 to 9.9 per $1 billion. Only Capital One and SoFi fell."
-    },
-    {
-      "slug": "what-goes-wrong",
-      "name": "What goes wrong",
-      "view": "Whatgoeswrong",
-      "height": 1110,
-      "headline": "Nearly all reply on time. Far fewer make it right.",
-      "lead": "27 of 29 companies answered at least 99% of complaints on time. What the customer gets differs far more: Citibank closed 45% with money or another fix, and several mortgage and loan servicers almost none."
-    },
-    {
-      "slug": "where",
-      "name": "Where",
-      "view": "Where",
-      "height": 960,
-      "headline": "The South speaks up most",
-      "lead": "Georgia files 392 complaints per 100,000 people, then South Carolina and Mississippi. This counts every company, and leaves out credit reporting at first because it is 91% of all complaints."
-    },
-    {
-      "slug": "one-company",
-      "name": "One company",
-      "view": "Onecompany",
-      "height": 1040,
-      "headline": "Now look up yours",
-      "lead": "Choose a company to see its place on each measure, its busiest months, what people complain about and how often they get something back."
-    }
-  ]
+ "period": "November 2025 to October 2026",
+ "pages": [
+  {
+   "slug": "the-radar",
+   "name": "The radar",
+   "view": "Theradar",
+   "height": 1590,
+   "headline": "The biggest pile is not the biggest problem",
+   "lead": "Big banks tend to collect more complaints: they have more customers. Count complaints and JPMorgan Chase is 2nd. Divide by deposits and it falls to 20th, while Bread Financial climbs from 8th to 1st."
+  },
+  {
+   "slug": "getting-worse",
+   "name": "Getting worse",
+   "view": "Gettingworse",
+   "height": 1920,
+   "headline": "21 of 23 drew more complaints for their size",
+   "lead": "Complaints grew faster than deposits almost everywhere. Huntington rose most, by 78%, though from a low start: 5.6 to 9.9 per $1 billion. Only Capital One and SoFi fell."
+  },
+  {
+   "slug": "what-goes-wrong",
+   "name": "What goes wrong",
+   "view": "Whatgoeswrong",
+   "height": 1470,
+   "headline": "Nearly all reply on time. Far fewer make it right.",
+   "lead": "27 of 29 companies answered at least 99% of complaints on time. What the customer gets differs far more: Citibank closed 45% with money or another fix, and several mortgage and loan servicers almost none."
+  },
+  {
+   "slug": "where",
+   "name": "Where",
+   "view": "Where",
+   "height": 1380,
+   "headline": "The South speaks up most",
+   "lead": "Georgia files 392 complaints per 100,000 people, then South Carolina and Mississippi. This counts every company, and leaves out credit reporting at first because it is 91% of all complaints."
+  },
+  {
+   "slug": "one-company",
+   "name": "One company",
+   "view": "Onecompany",
+   "height": 1310,
+   "headline": "Now look up yours",
+   "lead": "Choose a company to see its place on each measure, its busiest months, what people complain about and how often they get something back."
+  }
+ ],
+ "states": [
+  {
+   "name": "Georgia",
+   "code": "GA",
+   "col": 8,
+   "row": 6,
+   "rate": 392.289,
+   "complaints": 42918,
+   "change": 4.2
+  },
+  {
+   "name": "South Carolina",
+   "code": "SC",
+   "col": 8,
+   "row": 5,
+   "rate": 347.134,
+   "complaints": 18385,
+   "change": 49.2
+  },
+  {
+   "name": "Mississippi",
+   "code": "MS",
+   "col": 6,
+   "row": 6,
+   "rate": 321.164,
+   "complaints": 9464,
+   "change": 54.7
+  },
+  {
+   "name": "Florida",
+   "code": "FL",
+   "col": 9,
+   "row": 7,
+   "rate": 313.396,
+   "complaints": 70251,
+   "change": 18.4
+  },
+  {
+   "name": "Texas",
+   "code": "TX",
+   "col": 4,
+   "row": 7,
+   "rate": 293.616,
+   "complaints": 88638,
+   "change": 1.5
+  },
+  {
+   "name": "District of Columbia",
+   "code": "DC",
+   "col": 9,
+   "row": 5,
+   "rate": 289.156,
+   "complaints": 1970,
+   "change": -7.7
+  },
+  {
+   "name": "Louisiana",
+   "code": "LA",
+   "col": 5,
+   "row": 6,
+   "rate": 272.465,
+   "complaints": 12566,
+   "change": 9.5
+  },
+  {
+   "name": "Delaware",
+   "code": "DE",
+   "col": 10,
+   "row": 4,
+   "rate": 269.195,
+   "complaints": 2749,
+   "change": 3.7
+  },
+  {
+   "name": "Nevada",
+   "code": "NV",
+   "col": 2,
+   "row": 3,
+   "rate": 265.904,
+   "complaints": 8468,
+   "change": 10.3
+  },
+  {
+   "name": "Alabama",
+   "code": "AL",
+   "col": 7,
+   "row": 6,
+   "rate": 251.476,
+   "complaints": 12792,
+   "change": 22.7
+  },
+  {
+   "name": "Maryland",
+   "code": "MD",
+   "col": 9,
+   "row": 4,
+   "rate": 231.018,
+   "complaints": 14337,
+   "change": 2.4
+  },
+  {
+   "name": "North Carolina",
+   "code": "NC",
+   "col": 7,
+   "row": 5,
+   "rate": 225.304,
+   "complaints": 24176,
+   "change": 13.2
+  },
+  {
+   "name": "Arizona",
+   "code": "AZ",
+   "col": 2,
+   "row": 5,
+   "rate": 220.346,
+   "complaints": 16259,
+   "change": 45.6
+  },
+  {
+   "name": "New Jersey",
+   "code": "NJ",
+   "col": 9,
+   "row": 3,
+   "rate": 213.767,
+   "complaints": 19974,
+   "change": 20.4
+  },
+  {
+   "name": "California",
+   "code": "CA",
+   "col": 1,
+   "row": 4,
+   "rate": 186.062,
+   "complaints": 73099,
+   "change": 22.0
+  },
+  {
+   "name": "Illinois",
+   "code": "IL",
+   "col": 6,
+   "row": 2,
+   "rate": 183.453,
+   "complaints": 23289,
+   "change": -13.0
+  },
+  {
+   "name": "New York",
+   "code": "NY",
+   "col": 9,
+   "row": 2,
+   "rate": 177.394,
+   "complaints": 35217,
+   "change": 8.9
+  },
+  {
+   "name": "Virginia",
+   "code": "VA",
+   "col": 8,
+   "row": 4,
+   "rate": 176.389,
+   "complaints": 15355,
+   "change": -9.3
+  },
+  {
+   "name": "Pennsylvania",
+   "code": "PA",
+   "col": 8,
+   "row": 3,
+   "rate": 176.155,
+   "complaints": 22933,
+   "change": 12.4
+  },
+  {
+   "name": "Tennessee",
+   "code": "TN",
+   "col": 6,
+   "row": 5,
+   "rate": 165.997,
+   "complaints": 11730,
+   "change": 3.9
+  },
+  {
+   "name": "Connecticut",
+   "code": "CT",
+   "col": 10,
+   "row": 3,
+   "rate": 153.538,
+   "complaints": 5565,
+   "change": 4.5
+  },
+  {
+   "name": "Arkansas",
+   "code": "AR",
+   "col": 5,
+   "row": 5,
+   "rate": 151.965,
+   "complaints": 4634,
+   "change": -7.2
+  },
+  {
+   "name": "Rhode Island",
+   "code": "RI",
+   "col": 10,
+   "row": 2,
+   "rate": 148.756,
+   "complaints": 1639,
+   "change": 6.6
+  },
+  {
+   "name": "Michigan",
+   "code": "MI",
+   "col": 8,
+   "row": 2,
+   "rate": 147.414,
+   "complaints": 14856,
+   "change": -3.6
+  },
+  {
+   "name": "Washington",
+   "code": "WA",
+   "col": 1,
+   "row": 2,
+   "rate": 142.436,
+   "complaints": 11133,
+   "change": 53.2
+  },
+  {
+   "name": "Ohio",
+   "code": "OH",
+   "col": 7,
+   "row": 3,
+   "rate": 139.836,
+   "complaints": 16515,
+   "change": 11.3
+  },
+  {
+   "name": "Colorado",
+   "code": "CO",
+   "col": 3,
+   "row": 4,
+   "rate": 138.668,
+   "complaints": 8129,
+   "change": 31.5
+  },
+  {
+   "name": "Oklahoma",
+   "code": "OK",
+   "col": 4,
+   "row": 6,
+   "rate": 136.299,
+   "complaints": 5491,
+   "change": 38.2
+  },
+  {
+   "name": "Missouri",
+   "code": "MO",
+   "col": 5,
+   "row": 4,
+   "rate": 132.158,
+   "complaints": 8183,
+   "change": -6.5
+  },
+  {
+   "name": "Massachusetts",
+   "code": "MA",
+   "col": 11,
+   "row": 2,
+   "rate": 128.647,
+   "complaints": 9062,
+   "change": 17.3
+  },
+  {
+   "name": "Indiana",
+   "code": "IN",
+   "col": 6,
+   "row": 3,
+   "rate": 122.214,
+   "complaints": 8373,
+   "change": 0.4
+  },
+  {
+   "name": "Wyoming",
+   "code": "WY",
+   "col": 3,
+   "row": 3,
+   "rate": 114.183,
+   "complaints": 665,
+   "change": 60.6
+  },
+  {
+   "name": "Oregon",
+   "code": "OR",
+   "col": 1,
+   "row": 3,
+   "rate": 107.915,
+   "complaints": 4591,
+   "change": 30.6
+  },
+  {
+   "name": "New Hampshire",
+   "code": "NH",
+   "col": 11,
+   "row": 1,
+   "rate": 105.458,
+   "complaints": 1471,
+   "change": 45.6
+  },
+  {
+   "name": "Hawaii",
+   "code": "HI",
+   "col": 0,
+   "row": 7,
+   "rate": 101.644,
+   "complaints": 1469,
+   "change": 40.6
+  },
+  {
+   "name": "Utah",
+   "code": "UT",
+   "col": 2,
+   "row": 4,
+   "rate": 100.256,
+   "complaints": 3401,
+   "change": 38.5
+  },
+  {
+   "name": "New Mexico",
+   "code": "NM",
+   "col": 3,
+   "row": 5,
+   "rate": 96.687,
+   "complaints": 2050,
+   "change": 17.8
+  },
+  {
+   "name": "Minnesota",
+   "code": "MN",
+   "col": 5,
+   "row": 2,
+   "rate": 96.56,
+   "complaints": 5542,
+   "change": 11.9
+  },
+  {
+   "name": "Kentucky",
+   "code": "KY",
+   "col": 6,
+   "row": 4,
+   "rate": 94.601,
+   "complaints": 4290,
+   "change": 12.3
+  },
+  {
+   "name": "Idaho",
+   "code": "ID",
+   "col": 2,
+   "row": 2,
+   "rate": 93.007,
+   "complaints": 1799,
+   "change": 43.6
+  },
+  {
+   "name": "Wisconsin",
+   "code": "WI",
+   "col": 7,
+   "row": 2,
+   "rate": 91.617,
+   "complaints": 5419,
+   "change": 9.1
+  },
+  {
+   "name": "North Dakota",
+   "code": "ND",
+   "col": 4,
+   "row": 2,
+   "rate": 91.611,
+   "complaints": 719,
+   "change": 36.2
+  },
+  {
+   "name": "Alaska",
+   "code": "AK",
+   "col": 0,
+   "row": 0,
+   "rate": 89.574,
+   "complaints": 659,
+   "change": 25.3
+  },
+  {
+   "name": "Nebraska",
+   "code": "NE",
+   "col": 4,
+   "row": 4,
+   "rate": 85.814,
+   "complaints": 1698,
+   "change": 4.2
+  },
+  {
+   "name": "Kansas",
+   "code": "KS",
+   "col": 4,
+   "row": 5,
+   "rate": 84.182,
+   "complaints": 2481,
+   "change": 10.3
+  },
+  {
+   "name": "West Virginia",
+   "code": "WV",
+   "col": 7,
+   "row": 4,
+   "rate": 82.66,
+   "complaints": 1470,
+   "change": -36.7
+  },
+  {
+   "name": "Montana",
+   "code": "MT",
+   "col": 3,
+   "row": 2,
+   "rate": 78.702,
+   "complaints": 879,
+   "change": 52.1
+  },
+  {
+   "name": "South Dakota",
+   "code": "SD",
+   "col": 4,
+   "row": 3,
+   "rate": 71.851,
+   "complaints": 652,
+   "change": 52.0
+  },
+  {
+   "name": "Iowa",
+   "code": "IA",
+   "col": 5,
+   "row": 3,
+   "rate": 69.74,
+   "complaints": 2239,
+   "change": 14.8
+  },
+  {
+   "name": "Maine",
+   "code": "ME",
+   "col": 11,
+   "row": 0,
+   "rate": 66.507,
+   "complaints": 923,
+   "change": 30.9
+  },
+  {
+   "name": "Vermont",
+   "code": "VT",
+   "col": 10,
+   "row": 1,
+   "rate": 63.668,
+   "complaints": 412,
+   "change": 32.5
+  },
+  {
+   "name": "Puerto Rico",
+   "code": "PR",
+   "col": 11,
+   "row": 7,
+   "rate": 33.454,
+   "complaints": 1082,
+   "change": 53.3
+  }
+ ],
+ "products": [
+  {
+   "name": "Debt collection",
+   "rate": 95.589,
+   "complaints": 323242,
+   "change": 24.6
+  },
+  {
+   "name": "Credit card",
+   "rate": 29.033,
+   "complaints": 98178,
+   "change": 12.1
+  },
+  {
+   "name": "Checking, savings",
+   "rate": 26.762,
+   "complaints": 90498,
+   "change": 13.6
+  },
+  {
+   "name": "Money transfer, crypto",
+   "rate": 11.241,
+   "complaints": 38012,
+   "change": -52.9
+  },
+  {
+   "name": "Mortgage",
+   "rate": 10.328,
+   "complaints": 34924,
+   "change": 50.2
+  },
+  {
+   "name": "Vehicle loan",
+   "rate": 7.75,
+   "complaints": 26208,
+   "change": 38.5
+  },
+  {
+   "name": "Student loan",
+   "rate": 5.996,
+   "complaints": 20275,
+   "change": -1.5
+  },
+  {
+   "name": "Payday, personal loan",
+   "rate": 5.851,
+   "complaints": 19784,
+   "change": 64.5
+  },
+  {
+   "name": "Prepaid card",
+   "rate": 1.919,
+   "complaints": 6489,
+   "change": -0.1
+  },
+  {
+   "name": "Debt management",
+   "rate": 1.316,
+   "complaints": 4451,
+   "change": 4.8
+  }
+ ]
 }
