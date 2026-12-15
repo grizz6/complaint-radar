@@ -3,32 +3,40 @@ import dashboard from "./dashboard.json";
 import theRadar from "./posters/the-radar.webp";
 import whatAndWhere from "./posters/what-and-where.webp";
 import whoFixesIt from "./posters/who-fixes-it.webp";
-import { dashboardLink } from "./routes";
+import { companyLink, dashboardLink } from "./routes";
+import { choose, loadTableau, openViz, TABLEAU, type Viz } from "./tableau";
 
-const TABLEAU = "https://public.tableau.com";
-const WORKBOOK = `${TABLEAU}/views/ComplaintRadar_17972048001850`;
 const PROFILE = `${TABLEAU}/app/profile/grishma.gajurel2394`;
 const PICTURES: Record<string, string> = {
   "the-radar": theRadar,
   "who-fixes-it": whoFixesIt,
   "what-and-where": whatAndWhere,
 };
-// The dashboard is drawn 1,200 pixels wide. Smaller screens get the picture and a link.
-const FITS = "(min-width: 76rem)";
+// The dashboard is drawn 1,200 pixels wide and shrinks to fit. On a phone its words would be too
+// small to read or tap, so phones get the picture and a link.
+const WIDTH = 1200;
+const FITS = "(min-width: 46rem)";
 
 type Page = (typeof dashboard.pages)[number];
 
-// Tableau's own menu bar on top, and its note and Next button at the bottom, stay out of sight.
-// The site shows the same things itself, because it cannot see when someone changes page there.
+// Tableau's own menu bar on top, and its note and Next button at the bottom, stay out of sight,
+// because the site shows the same things itself.
 const MENU = 54;
 const END = 88;
+
+/** The dashboard leaves out what is in brackets: "Rocket Mortgage (with Mr. Cooper)". */
+const short = (company: string) => company.replace(/ \(.*\)$/, "");
 
 export function DashboardPage({
   slug,
   chosen = null,
+  banks = [],
+  onChoose,
 }: {
   slug: string | null;
   chosen?: string | null;
+  banks?: string[];
+  onChoose?: (company: string) => void;
 }) {
   const page = dashboard.pages.find((p) => p.slug === slug) ?? dashboard.pages[0]!;
   const fits = useFits();
@@ -37,8 +45,8 @@ export function DashboardPage({
     <main className="dashboard">
       <h1>Follow one bank through the data</h1>
       <p className="intro">
-        Three linked pages, built in Tableau. Click a bank or a problem, and the charts beside it
-        follow. Data from {dashboard.period}.
+        Three linked pages, built in Tableau. Click a bank, a problem or a state, and the charts
+        beside it follow. Data from {dashboard.period}.
       </p>
       <nav className="chapters-nav" aria-label="Dashboard pages">
         {dashboard.pages.map((p) => (
@@ -52,7 +60,14 @@ export function DashboardPage({
         ))}
       </nav>
       {fits ? (
-        <LivePage key={page.slug} page={page} chosen={chosen} />
+        <LivePage
+          page={page}
+          chosen={chosen}
+          onChoose={(name) => {
+            const bank = banks.find((b) => short(b) === name);
+            if (bank) onChoose?.(bank);
+          }}
+        />
       ) : (
         <figure>
           <Picture page={page} />
@@ -81,73 +96,138 @@ function Picture({ page }: { page: Page }) {
     <img
       src={PICTURES[page.slug]}
       alt={`${page.headline} ${page.lead}`}
-      width={1200}
+      width={WIDTH}
       height={page.height - MENU}
     />
   );
 }
 
 /**
- * Shows a picture of the page at once, and the live Tableau page only after Tableau says it has
- * finished drawing. If Tableau is down or the page is not published, the picture stays.
+ * Shows a picture at once, and the live dashboard when Tableau says it is ready. The dashboard is
+ * loaded once and changes page inside itself, so a page opens in about half a second and the
+ * chosen bank stays chosen. If Tableau is down, the picture stays.
  */
-function LivePage({ page, chosen }: { page: Page; chosen: string | null }) {
-  const frame = useRef<HTMLIFrameElement>(null);
+function LivePage({
+  page,
+  chosen,
+  onChoose,
+}: {
+  page: Page;
+  chosen: string | null;
+  onChoose: (name: string) => void;
+}) {
+  const place = useRef<HTMLDivElement>(null);
+  const viz = useRef<Viz | null>(null);
   const [state, setState] = useState<"loading" | "live" | "missing">("loading");
-  // Tableau reads its "Company" choice from the address. Its names leave out what is in brackets.
-  const bank = chosen ? `&Company=${encodeURIComponent(chosen.replace(/ \(.*\)$/, ""))}` : "";
+  const [turning, setTurning] = useState(false);
+  const scale = useScale();
+  const now = useRef({ page, chosen, onChoose, bank: "" });
+  now.current = { ...now.current, page, chosen, onChoose };
 
   useEffect(() => {
-    let drawing: ReturnType<typeof setTimeout> | undefined;
-    const listen = (event: MessageEvent) => {
-      if (event.origin !== TABLEAU || event.source !== frame.current?.contentWindow) return;
-      const said = typeof event.data === "string" ? event.data : JSON.stringify(event.data);
-      if (said.includes("vizloaderror")) setState("missing");
-      else if (said.startsWith("tableau.completed")) {
-        // Its loading sign fades for a moment after this.
-        clearTimeout(drawing);
-        drawing = setTimeout(() => setState("live"), 600);
-      }
-      // Tableau skips "completed" for some pages it has drawn before, but always says when a page
-      // exists. A few seconds after that, it is on screen.
-      else if (said.startsWith("api.FirstVizSizeKnownEvent"))
-        drawing = setTimeout(() => setState("live"), 3000);
-    };
-    window.addEventListener("message", listen);
-    const patience = setTimeout(
-      () => setState((now) => (now === "loading" ? "missing" : now)),
-      30_000,
-    );
+    let left = false;
+    const failed = () => !left && setState((was) => (was === "live" ? was : "missing"));
+    const patience = setTimeout(failed, 30_000);
+    loadTableau()
+      .then(() => {
+        if (left || !place.current) return;
+        const { page: first, chosen: company } = now.current;
+        now.current.bank = company ? short(company) : "";
+        viz.current = openViz(place.current, first.view, now.current.bank || null, {
+          ready: () => {
+            if (left) return;
+            setState("live");
+            // The published dashboard remembers the last click before it was saved. Start afresh.
+            const { Product, State } = dashboard.start;
+            if (viz.current) choose(viz.current, { Product, State }).catch(() => {});
+          },
+          failed,
+          bank: (name) => {
+            now.current.bank = name;
+            now.current.onChoose(name);
+          },
+          page: (name) => {
+            const opened = dashboard.pages.find((p) => p.name === name);
+            if (opened && opened !== now.current.page) location.hash = dashboardLink(opened.slug);
+          },
+        });
+      })
+      .catch(failed);
     return () => {
-      window.removeEventListener("message", listen);
+      left = true;
       clearTimeout(patience);
-      clearTimeout(drawing);
+      viz.current?.remove();
+      viz.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    const workbook = viz.current?.workbook;
+    if (state !== "live" || !workbook || workbook.activeSheet.name === page.name) return;
+    setTurning(true);
+    workbook
+      .activateSheetAsync(page.name)
+      .catch(() => setState("missing"))
+      .finally(() => setTurning(false));
+  }, [page, state]);
+
+  useEffect(() => {
+    const name = chosen && short(chosen);
+    if (state !== "live" || !name || name === now.current.bank) return;
+    now.current.bank = name;
+    if (viz.current) choose(viz.current, { Company: name }).catch(() => {});
+  }, [chosen, state]);
+
+  // Taller than the page, so Tableau never needs a scroll bar of its own.
+  useEffect(() => {
+    if (viz.current) viz.current.height = `${page.height + 60}px`;
+  }, [page, state]);
 
   return (
     <>
       <p className="viz-state note" role="status">
-        {state === "live"
-          ? "Click any mark. Point at one for its numbers."
-          : state === "loading"
-            ? "This is a picture while the interactive page loads."
-            : "This is a picture. The interactive page is not available right now."}
+        {state === "loading" ? (
+          "This is a picture while the interactive page loads."
+        ) : state === "missing" ? (
+          <>
+            This is a picture. The interactive page is not available right now.{" "}
+            <a href={PROFILE}>Try it on Tableau Public</a>
+          </>
+        ) : chosen ? (
+          <>
+            Following <strong>{short(chosen)}</strong>.{" "}
+            <a href={companyLink(chosen)}>Open its page</a>
+          </>
+        ) : (
+          "Click any mark. Point at one for its numbers."
+        )}
       </p>
-      <div className={`viz ${state}`} style={{ height: page.height - MENU - END }}>
-        <Picture page={page} />
-        <iframe
-          ref={frame}
-          title={`${page.name}: ${page.headline}`}
-          src={`${WORKBOOK}/${page.view}?:embed=y&:showVizHome=no&:toolbar=n&:tabs=n${bank}`}
-          // Taller than the page, so Tableau never needs a scroll bar of its own.
-          height={page.height + 60}
-          tabIndex={state === "live" ? undefined : -1}
+      <div
+        className={`viz ${state}${turning ? " turning" : ""}`}
+        style={{ width: WIDTH * scale, height: (page.height - MENU - END) * scale }}
+      >
+        {state !== "live" && <Picture page={page} />}
+        <div
+          ref={place}
+          className="viz-stage"
+          style={{ transform: scale < 1 ? `scale(${scale})` : undefined }}
           aria-hidden={state !== "live"}
         />
       </div>
     </>
   );
+}
+
+/** How much the dashboard has to shrink to fit between the edges of the window. */
+function useScale(): number {
+  const measure = () => Math.min(1, (document.documentElement.clientWidth - 32) / WIDTH);
+  const [scale, setScale] = useState(measure);
+  useEffect(() => {
+    const update = () => setScale(measure());
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
+  return scale > 0 ? scale : 1;
 }
 
 function useFits(): boolean {

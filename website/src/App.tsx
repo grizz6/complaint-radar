@@ -60,7 +60,12 @@ export function App() {
         </div>
       </header>
       {route.page === "dashboard" ? (
-        <DashboardPage slug={route.slug} chosen={chosen} />
+        <DashboardPage
+          slug={route.slug}
+          chosen={chosen}
+          banks={data ? Object.keys(data.companies) : []}
+          onChoose={setChosen}
+        />
       ) : failed ? (
         <main className="message">
           <h1>The complaint data did not load</h1>
