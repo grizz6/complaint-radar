@@ -70,6 +70,9 @@
 | 2026-12-14 | Phase 5 studies the August 2023 form change instead of a 2026 one | The 2026 update added one issue, "Debanking"; August 2023 retired three product names and moved several options |
 | 2026-12-14 | Study rules were committed before estimating, and every jump is compared with 44 fake dates | It prevents choosing the rule that gives the nicest result, and standard error ranges proved too narrow |
 | 2026-12-14 | The website is static pages with small data files; only the classifier will need a server | Pages stay online and fast for free, and a sleeping free server delays only the classifier page |
+| 2026-12-15 | The website has white pages with blocks of color, and dark green only behind charts | Griz liked the new colors in Tableau but not on the website, where large flat areas and narrow columns left gaps |
+| 2026-12-15 | Asking is a large bar on every page, and the classifier has its own section on the home page | A small floating button hid the most distinctive part of the project. The model's answer now leads to how often banks fix that kind of problem |
+| 2026-12-15 | The classifier is woken when someone starts to use it | It sleeps on the free plan. Nothing pings it when nobody is there, and no text is sent until the visitor asks |
 | 2026-12-15 | Card complaints can be weighed by card loans (FDIC field LNCRCD) as well as deposits | Deposits made card lenders look worse than they are. The figure is part of the dashboard build, not the daily AWS job, so it changes only when the dashboard is rebuilt |
 | 2026-12-15 | Dark green, teal, coral and gold replace blue and white | Griz found blue and white generic. The colors were checked for contrast and color blindness |
 | 2026-12-15 | The map draws real state outlines as shapes inside the workbook, not on Tableau's own map | Tableau's map puts Alaska and Hawaii far away and shrinks the rest. Shapes allow the usual insets and an equal-area projection |
