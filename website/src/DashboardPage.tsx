@@ -17,6 +17,13 @@ const PICTURES: Record<string, string> = {
 const WIDTH = 1200;
 const FITS = "(min-width: 46rem)";
 
+// Tableau's own page names stay as they are, because the site uses them to change page.
+const TABS: Record<string, string> = {
+  "the-radar": "Who stands out",
+  "who-fixes-it": "Who puts it right",
+  "what-and-where": "US map",
+};
+
 type Page = (typeof dashboard.pages)[number];
 
 // Tableau's own menu bar on top, and its note and Next button at the bottom, stay out of sight,
@@ -43,7 +50,7 @@ export function DashboardPage({
   const next = dashboard.pages[dashboard.pages.indexOf(page) + 1];
   return (
     <main className="dashboard">
-      <h1>Follow one bank through the data</h1>
+      <h1>Explore the map and charts</h1>
       <p className="intro">
         Three linked pages, built in Tableau. Click a bank, a problem, a state or a switch, and the
         charts beside it follow. Data from {dashboard.period}.
@@ -55,7 +62,7 @@ export function DashboardPage({
             href={dashboardLink(p.slug)}
             aria-current={p === page ? "page" : undefined}
           >
-            {p.name}
+            {TABS[p.slug] ?? p.name}
           </a>
         ))}
       </nav>
@@ -84,7 +91,7 @@ export function DashboardPage({
           FDIC, HMDA and the Census Bureau.
         </p>
         <a className="action" href={next ? dashboardLink(next.slug) : "#/company"}>
-          {next ? `Next: ${next.name.toLowerCase()}` : "Look up a bank"}
+          {next ? `Next: ${TABS[next.slug] ?? next.name}` : "Find a bank"}
         </a>
       </div>
     </main>

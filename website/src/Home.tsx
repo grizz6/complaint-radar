@@ -11,6 +11,8 @@ import {
   type Summary,
 } from "./data";
 import dashboard from "./dashboard.json";
+import { AskBar } from "./AskBox";
+import { Sorter } from "./Model";
 import { Quadrant, signed } from "./Quadrant";
 import { Radar } from "./Radar";
 import { RankingTable } from "./RankingTable";
@@ -22,6 +24,19 @@ const MAIN: MeasureId = "all_per_billion_deposits";
 /** Three ways to place the banks. Card lending is the fairer size for card lenders. */
 type View = Order | "cards";
 const CARDS = dashboard.cards;
+// How far some banks turn (in degrees) so that no name covers a neighbor. Found by a search for the
+// smallest turns that clear every overlap.
+const TURNED: Record<View, Record<string, number>> = {
+  count: {
+    Citibank: 11,
+    "Capital One": -7,
+    "Bank of America": -8,
+    "U.S. Bank": 3,
+    "Santander US": -1,
+  },
+  size: { "Bread Financial": -15, Ally: 2, "Fifth Third": 1 },
+  cards: { "TD Bank US": -12, Synchrony: 5 },
+};
 const VIEWS: { id: View; name: string }[] = [
   { id: "count", name: "By count" },
   { id: "size", name: "By deposits" },
@@ -78,52 +93,55 @@ export function Home({
     <main>
       <section className="lead">
         <div className="lead-inner">
-          <div className="controls">
-            <h1>The biggest pile is not the biggest problem</h1>
+          <div className="lead-text">
+            <h1>Which banks have a complaint problem?</h1>
             <p className="opening">
-              Big banks tend to collect more complaints. Adjust for size, and different names move
-              to the center.
+              The biggest banks collect the most complaints because they have the most customers.
+              Adjust for size, and different names stand out.
             </p>
-            <fieldset className="switch">
-              <legend>Place banks</legend>
-              {VIEWS.map(({ id, name }) => (
-                <label key={id}>
-                  <input
-                    type="radio"
-                    name="order"
-                    checked={view === id}
-                    onChange={() => choose(id)}
-                  />
-                  <span>{name}</span>
-                </label>
-              ))}
-            </fieldset>
+            <AskBar />
+          </div>
+          <div className="stage">
+            <div className="stage-head">
+              <h2>Closer to the center means more complaints</h2>
+              <fieldset className="switch">
+                <legend>Rank banks</legend>
+                {VIEWS.map(({ id, name }) => (
+                  <label key={id}>
+                    <input
+                      type="radio"
+                      name="order"
+                      checked={view === id}
+                      onChange={() => choose(id)}
+                      onClick={() => setTouched(true)}
+                    />
+                    <span>{name}</span>
+                  </label>
+                ))}
+              </fieldset>
+            </div>
+            <Radar
+              rows={view === "cards" ? CARDS : view === "count" ? byCount : bySize}
+              turned={TURNED[view]}
+              followed={company}
+              onFollow={follow}
+            />
             <div className="company" aria-live="polite">
-              <h2>{company}</h2>
+              <h3>{company}</h3>
               <p>
                 {view !== "cards"
                   ? `${ordinal(place(byCount, company))} by count, ${ordinal(place(bySize, company))} for its size, out of ${byCount.length}.`
                   : card < 0
-                    ? "It has too few card complaints or card loans to be placed this way."
+                    ? "It has too few card complaints or card loans to be ranked this way."
                     : `${ordinal(card + 1)} of ${CARDS.length} for its card lending: ${CARDS[card]!.rate.toFixed(1)} card complaints per $1 billion owed on its cards.`}
               </p>
               <a href={companyLink(company)}>See its record</a>
             </div>
           </div>
-          <figure className="scope">
-            <Radar
-              rows={view === "cards" ? CARDS : view === "count" ? byCount : bySize}
-              turned={view === "cards" ? dashboard.turned : undefined}
-              followed={company}
-              onFollow={follow}
-            />
-            <figcaption>
-              The closer to the center, the more complaints. Select a bank to follow it down the
-              page.
-            </figcaption>
-          </figure>
         </div>
       </section>
+
+      <Sorter />
 
       {space.points.length > 2 && (
         <section className="second">
@@ -146,14 +164,14 @@ export function Home({
         </section>
       )}
 
-      <FullList summary={summary} order={order} followed={company} onFollow={follow} />
-
-      <p className="caution">
-        A complaint is one customer's account, not proof of wrongdoing. Card lenders such as Bread
-        Financial hold few deposits for their number of customers, so they rank high that way.
-        Weighing by card lending is fairer to them, and counts only credit card complaints.
-        Complaints from {month(summary.period_start)} to {month(summary.period_end)}.
-      </p>
+      <section className="more">
+        <p className="caution">
+          Complaints from {month(summary.period_start)} to {month(summary.period_end)}. Card lenders
+          such as Bread Financial hold few deposits for their number of customers, so they rank high
+          by deposits. Ranking by cards is fairer to them, and counts only credit card complaints.
+        </p>
+        <FullList summary={summary} order={order} followed={company} onFollow={follow} />
+      </section>
     </main>
   );
 }
@@ -182,7 +200,7 @@ function FullList({
   const unranked = summary.rankings.filter((r) => r.measure === measureId && r.rank === null);
   return (
     <details className="list">
-      <summary>All the numbers</summary>
+      <summary>Show the full ranking</summary>
       <fieldset className="measures">
         <legend>Complaints about</legend>
         {MEASURES.map((m) => (
