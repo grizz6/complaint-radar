@@ -71,5 +71,7 @@ def test_only_the_website_may_call_from_a_browser(client: TestClient) -> None:
             "access-control-allow-origin"
         )
 
-    assert allowed("https://grizz6.github.io") == "https://grizz6.github.io"
+    site = "https://complaint-radar.onrender.com"
+    assert allowed(site) == site
+    assert allowed("https://grizz6.github.io") is None
     assert allowed("https://example.com") is None

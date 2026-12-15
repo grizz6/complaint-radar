@@ -19,7 +19,11 @@ from pydantic import BaseModel, StringConstraints
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MODEL = ROOT / "data" / "processed" / "classifier" / "svm.joblib"
 # Only the website may call the service from a browser.
-WEBSITES = ["https://grizz6.github.io", "http://localhost:5173", "http://127.0.0.1:5173"]
+WEBSITES = [
+    "https://complaint-radar.onrender.com",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+]
 # The model learned from texts of at least 30 letters.
 MIN_LETTERS, MAX_CHARACTERS = 30, 5_000
 CLUES = 5
@@ -99,7 +103,7 @@ def create_app(model_path: Path | None = None) -> FastAPI:
         return {
             "service": "Complaint Radar classifier",
             "status": "running",
-            "website": "https://grizz6.github.io/complaint-radar/#/classify",
+            "website": "https://complaint-radar.onrender.com/#/classify",
         }
 
     @app.get("/health")

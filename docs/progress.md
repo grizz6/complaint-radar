@@ -144,3 +144,5 @@
   not save or log what people type.
 - **Ready to go online (2026-12-14):** the setup for GitHub Pages and Render is in the repository. Both builds were
   rehearsed from a clean copy of the project, including refusing a model file whose checksum is wrong.
+- **Online (2026-12-15):** the model and data files are a GitHub release, the classifier runs on Render's free plan,
+  and the website moved from GitHub Pages to Render so both parts live in one place.

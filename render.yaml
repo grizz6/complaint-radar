@@ -1,5 +1,27 @@
-# The free server for the website's classifier page (https://render.com/docs/blueprint-spec).
+# The website and the free server for its classifier page (https://render.com/docs/blueprint-spec).
 services:
+  # The website: plain files, which Render serves for free and never puts to sleep.
+  - type: web
+    name: complaint-radar
+    runtime: static
+    rootDir: website
+    # The two data files are not in the repository. They come from the website-files release.
+    buildCommand: >-
+      npm ci &&
+      curl -fsSL --create-dirs -o public/data/summary.json $DATA_URL/summary.json &&
+      curl -fsSL -o public/data/companies.json $DATA_URL/companies.json &&
+      npm run build
+    staticPublishPath: dist
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: DATA_URL
+        value: https://github.com/grizz6/complaint-radar/releases/download/website-files
+      - key: VITE_API_URL
+        value: https://complaint-radar-api.onrender.com
+
+  # The classifier server.
   - type: web
     name: complaint-radar-api
     runtime: python
