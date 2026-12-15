@@ -38,6 +38,11 @@ def test_main_address_says_it_is_running(client: TestClient) -> None:
     assert answer.json()["status"] == "running"
 
 
+@pytest.mark.parametrize("page", ["/docs", "/redoc", "/openapi.json"])
+def test_api_pages_are_off(client: TestClient, page: str) -> None:
+    assert client.get(page).status_code == 404
+
+
 def test_ranks_every_product_and_names_its_clues(client: TestClient) -> None:
     answer = client.post(
         "/classify", json={"text": "My home loan escrow account was wrong this year"}
