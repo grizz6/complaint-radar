@@ -10,6 +10,7 @@ import {
   type Order,
   type Summary,
 } from "./data";
+import dashboard from "./dashboard.json";
 import { Quadrant, signed } from "./Quadrant";
 import { Radar } from "./Radar";
 import { RankingTable } from "./RankingTable";
@@ -17,6 +18,15 @@ import { companyLink, dashboardLink, slugOf } from "./routes";
 import { field } from "./standing";
 
 const MAIN: MeasureId = "all_per_billion_deposits";
+
+/** Three ways to place the banks. Card lending is the fairer size for card lenders. */
+type View = Order | "cards";
+const CARDS = dashboard.cards;
+const VIEWS: { id: View; name: string }[] = [
+  { id: "count", name: "By count" },
+  { id: "size", name: "By deposits" },
+  { id: "cards", name: "By cards" },
+];
 
 /** One bank is chosen once, and every part of the page shows where it stands. */
 export function Home({
@@ -33,7 +43,8 @@ export function Home({
   onChoose?: (company: string) => void;
 }) {
   const asked = companyNames(summary).find((name) => slugOf(name) === slug) ?? chosen ?? undefined;
-  const [order, setOrder] = useState<Order>(asked ? "size" : "count");
+  const [view, setView] = useState<View>(asked ? "size" : "count");
+  const order: Order = view === "count" ? "count" : "size";
   const [followed, setFollowed] = useState(asked ?? "JPMorgan Chase");
   const [touched, setTouched] = useState(asked !== undefined);
 
@@ -41,13 +52,13 @@ export function Home({
   useEffect(() => {
     const moves = window.matchMedia?.("(prefers-reduced-motion: no-preference)").matches;
     if (touched || !moves) return;
-    const timer = setTimeout(() => setOrder("size"), 1800);
+    const timer = setTimeout(() => setView("size"), 1800);
     return () => clearTimeout(timer);
   }, [touched]);
 
-  const choose = (next: Order) => {
+  const choose = (next: View) => {
     setTouched(true);
-    setOrder(next);
+    setView(next);
   };
   const follow = (company: string) => {
     setTouched(true);
@@ -60,6 +71,7 @@ export function Home({
   const space = useMemo(() => field(summary), [summary]);
   // A company without a rank cannot be on the radar, so the largest takes its place.
   const company = (byCount.find((row) => row.company === followed) ?? byCount[0])?.company ?? "";
+  const card = CARDS.findIndex((row) => row.company === company);
   const point = space.points.find((p) => p.company === company);
 
   return (
@@ -74,37 +86,34 @@ export function Home({
             </p>
             <fieldset className="switch">
               <legend>Place banks</legend>
-              <label>
-                <input
-                  type="radio"
-                  name="order"
-                  checked={order === "count"}
-                  onChange={() => choose("count")}
-                />
-                <span>By count</span>
-              </label>
-              <label>
-                <input
-                  type="radio"
-                  name="order"
-                  checked={order === "size"}
-                  onChange={() => choose("size")}
-                />
-                <span>For its size</span>
-              </label>
+              {VIEWS.map(({ id, name }) => (
+                <label key={id}>
+                  <input
+                    type="radio"
+                    name="order"
+                    checked={view === id}
+                    onChange={() => choose(id)}
+                  />
+                  <span>{name}</span>
+                </label>
+              ))}
             </fieldset>
             <div className="company" aria-live="polite">
               <h2>{company}</h2>
               <p>
-                {ordinal(place(byCount, company))} by count, {ordinal(place(bySize, company))} for
-                its size, out of {byCount.length}.
+                {view !== "cards"
+                  ? `${ordinal(place(byCount, company))} by count, ${ordinal(place(bySize, company))} for its size, out of ${byCount.length}.`
+                  : card < 0
+                    ? "It has too few card complaints or card loans to be placed this way."
+                    : `${ordinal(card + 1)} of ${CARDS.length} for its card lending: ${CARDS[card]!.rate.toFixed(1)} card complaints per $1 billion owed on its cards.`}
               </p>
               <a href={companyLink(company)}>See its record</a>
             </div>
           </div>
           <figure className="scope">
             <Radar
-              rows={order === "count" ? byCount : bySize}
+              rows={view === "cards" ? CARDS : view === "count" ? byCount : bySize}
+              turned={view === "cards" ? dashboard.turned : undefined}
               followed={company}
               onFollow={follow}
             />
@@ -141,7 +150,8 @@ export function Home({
 
       <p className="caution">
         A complaint is one customer's account, not proof of wrongdoing. Card lenders such as Bread
-        Financial hold few deposits for their number of customers, so they rank high for their size.
+        Financial hold few deposits for their number of customers, so they rank high that way.
+        Weighing by card lending is fairer to them, and counts only credit card complaints.
         Complaints from {month(summary.period_start)} to {month(summary.period_end)}.
       </p>
     </main>
