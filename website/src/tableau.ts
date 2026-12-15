@@ -2,6 +2,11 @@
 export const TABLEAU = "https://public.tableau.com";
 export const WORKBOOK = `${TABLEAU}/views/ComplaintRadar_17972048001850`;
 
+interface Worksheet {
+  getSelectedMarksAsync(): Promise<{ data: { totalRowCount: number }[] }>;
+  clearSelectedMarksAsync(): Promise<void>;
+}
+
 interface Parameter {
   name: string;
   currentValue: { value: unknown };
@@ -16,7 +21,7 @@ export interface Viz extends HTMLElement {
   toolbar: string;
   hideTabs: boolean;
   workbook: {
-    activeSheet: { name: string; worksheets?: { clearSelectedMarksAsync(): Promise<void> }[] };
+    activeSheet: { name: string; worksheets?: Worksheet[] };
     activateSheetAsync(name: string): Promise<unknown>;
     getParametersAsync(): Promise<Parameter[]>;
     changeParameterValueAsync(name: string, value: string): Promise<unknown>;
@@ -36,7 +41,6 @@ export const loadTableau = (): Promise<unknown> =>
 export function openViz(
   place: HTMLElement,
   view: string,
-  bank: string | null,
   on: {
     ready: () => void;
     failed: () => void;
@@ -49,12 +53,6 @@ export function openViz(
   viz.toolbar = "hidden";
   viz.hideTabs = true;
   viz.width = "1200px";
-  if (bank) {
-    const choice = document.createElement("viz-parameter");
-    choice.setAttribute("name", "Company");
-    choice.setAttribute("value", bank);
-    viz.append(choice);
-  }
   viz.addEventListener("firstinteractive", on.ready);
   viz.addEventListener("vizloaderror", on.failed);
   viz.addEventListener("tabswitched", (event) => on.page((event as TabSwitched).detail.newSheetName));
@@ -62,13 +60,26 @@ export function openViz(
     const { name, currentValue } = await (event as ParameterChanged).detail.getParameterAsync();
     if (name === "Company") on.bank(String(currentValue.value));
   });
+  // Tableau fades everything except a clicked mark, and lets people select a guide line. The gold
+  // color already shows the choice, so the selection itself goes away once the charts have moved.
+  let clearing: ReturnType<typeof setTimeout> | undefined;
+  viz.addEventListener("markselectionchanged", () => {
+    clearTimeout(clearing);
+    clearing = setTimeout(async () => {
+      for (const sheet of viz.workbook?.activeSheet.worksheets ?? []) {
+        const { data } = await sheet.getSelectedMarksAsync();
+        if (data.some((table) => table.totalRowCount > 0)) await sheet.clearSelectedMarksAsync();
+      }
+    }, 500);
+  });
   place.append(viz);
   return viz;
 }
 
 /**
  * Makes a choice in the dashboard, if it has that choice. The published version can be older than
- * the site.
+ * the site. Never put a choice in the dashboard's address instead: its tables have columns with
+ * the same names, so Tableau would also hide every other bank.
  */
 export async function choose(viz: Viz, choices: Record<string, string>): Promise<void> {
   for (const parameter of await viz.workbook.getParametersAsync()) {

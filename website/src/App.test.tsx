@@ -146,9 +146,9 @@ test("the dashboard is loaded once, follows the site and tells it what was click
   expect(box.className).toBe("viz loading");
   await vi.waitFor(() => expect(container.querySelector("tableau-viz")).toBeTruthy());
   const viz = container.querySelector("tableau-viz") as Viz;
-  // The bank chosen on the site is already chosen when the dashboard opens.
-  expect(viz.src).toContain("/Theradar");
-  expect(viz.querySelector("viz-parameter")!.getAttribute("value")).toBe("Rocket Mortgage");
+  // A bank in the address would hide every other bank, so it is passed on once the page is open.
+  expect(viz.src.endsWith("/Theradar")).toBe(true);
+  expect(viz.childElementCount).toBe(0);
 
   const offered = (name: string, ...values: string[]) => ({
     name,
@@ -159,7 +159,7 @@ test("the dashboard is loaded once, follows the site and tells it what was click
     activeSheet: { name: "The radar", worksheets: [] },
     activateSheetAsync: vi.fn(async () => {}),
     getParametersAsync: async () => [
-      offered("Company", "Rocket Mortgage", "Ally"),
+      offered("Company", "Synchrony", "Rocket Mortgage", "Ally"),
       offered("Product", "Mortgage", "All combined"),
       offered("State", "Ohio"),
     ],
@@ -170,7 +170,10 @@ test("the dashboard is loaded once, follows the site and tells it what was click
   expect(box.className).toBe("viz live");
   expect(container.querySelector(".viz img")).toBeNull();
   // Clicks saved with the published dashboard are undone, if it offers that choice.
-  expect(workbook.changeParameterValueAsync.mock.calls).toEqual([["Product", "All combined"]]);
+  expect(workbook.changeParameterValueAsync.mock.calls).toEqual([
+    ["Company", "Rocket Mortgage"],
+    ["Product", "All combined"],
+  ]);
 
   // Another page opens in the same dashboard, and another bank is passed on.
   await act(async () => rerender(page("what-and-where", "Ally")));

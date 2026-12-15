@@ -131,15 +131,15 @@ function LivePage({
     loadTableau()
       .then(() => {
         if (left || !place.current) return;
-        const { page: first, chosen: company } = now.current;
-        now.current.bank = company ? short(company) : "";
-        viz.current = openViz(place.current, first.view, now.current.bank || null, {
-          ready: () => {
-            if (left) return;
-            setState("live");
-            // The published dashboard remembers the last click before it was saved. Start afresh.
-            const { Product, State } = dashboard.start;
-            if (viz.current) choose(viz.current, { Product, State }).catch(() => {});
+        viz.current = openViz(place.current, now.current.page.view, {
+          ready: async () => {
+            // The published dashboard remembers the last click before it was saved. Start afresh,
+            // with the bank chosen on the site. The picture stays until that is done.
+            const { chosen: bank } = now.current;
+            const start = { ...dashboard.start, ...(bank && { Company: short(bank) }) };
+            now.current.bank = start.Company;
+            if (viz.current) await choose(viz.current, start).catch(() => {});
+            if (!left) setState("live");
           },
           failed,
           bank: (name) => {
