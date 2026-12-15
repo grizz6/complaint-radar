@@ -26,7 +26,7 @@ every chart and where it can mislead.
 | 3 | Tableau dashboard | [Live](https://public.tableau.com/app/profile/grishma.gajurel2394/viz/ComplaintRadar_17972048001850/Companyranking) |
 | 4 | [Complaint classifier](docs/classifier.md) and [unusual jumps in complaints](docs/jumps.md) per company | Done |
 | 5 | [Statistical study](docs/form_change.md): did the new complaint form in August 2023 shift the numbers? | Done |
-| 6 | Public website with bank lookup and a live classifier demo | In progress: all pages and the classifier service built, not online yet |
+| 6 | Public website with bank lookup and a live classifier demo | [Live](https://complaint-radar-site.onrender.com); daily data updates still to come |
 
 Details: [progress](docs/progress.md), [architecture](docs/architecture.md),
 [decisions](docs/decisions.md), [data profile](docs/data_profile.md),
