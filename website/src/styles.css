@@ -1,18 +1,17 @@
-/* A printed radar plotting sheet: green ink, pale rings, magenta for hazards, yellow marker.
+/* Each color has one job: coral is a problem, blue is ordinary data, gold is the current choice.
    The Tableau dashboard (dashboards/build_dashboard.py) uses the same colors. */
 :root {
   color-scheme: light;
-  --page: #eef5f1;
+  --page: #f3f5fa;
   --sheet: #ffffff;
-  --ink: #12302b;
-  --muted: #4f6860;
-  --rule: #cfe0d8;
-  --ring: #b4d3c7;
-  --bar: #2c7a66;
-  --pale: #9dbfb3;
-  --hazard: #c2185b;
-  --canary: #ffe067;
-  --canary-strong: #ffd21f;
+  --ink: #101b3b;
+  --navy: #101b3b;
+  --muted: #56617d;
+  --rule: #d9dfec;
+  --bar: #2f6bd8;
+  --pale: #b9c3d9;
+  --coral: #e0484f;
+  --gold: #f2b632;
   --wide: 78rem;
   --edge: clamp(1rem, 4vw, 3rem);
   font-family: "Archivo Variable", system-ui, sans-serif;
@@ -32,6 +31,8 @@ body {
 
 main,
 .bar-inner,
+.lead-inner,
+.ask-strip,
 footer {
   max-width: var(--wide);
   margin: 0 auto;
@@ -73,9 +74,9 @@ a {
   padding-block: 20vh;
 }
 
-header {
+body > #root > header {
   color: #ffffff;
-  background: var(--ink);
+  background: var(--navy);
 }
 
 .bar-inner {
@@ -97,7 +98,7 @@ header a:hover {
 }
 
 header :focus-visible {
-  outline-color: var(--canary);
+  outline-color: var(--gold);
 }
 
 header .site {
@@ -114,18 +115,46 @@ nav {
 }
 
 nav a[aria-current] {
-  background: var(--canary);
+  background: var(--gold);
   color: var(--ink);
   font-weight: 650;
 }
 
-/* The question and controls sit beside the radar. */
+/* The opening fills the width of the window, dark like a radar screen. */
 .lead {
+  margin-inline: calc(50% - 50vw);
+  color: #ffffff;
+  background: var(--navy);
+}
+
+.lead-inner {
   display: grid;
   grid-template-columns: minmax(18rem, 27rem) minmax(0, 1fr);
   gap: clamp(1.5rem, 4vw, 3.5rem);
   align-items: center;
-  padding-block: 2.5rem 3.5rem;
+  padding-block: 2rem 3.5rem;
+}
+
+.lead :is(legend, figcaption),
+.lead .opening {
+  color: #c3cce3;
+}
+
+.lead :focus-visible {
+  outline-color: var(--gold);
+}
+
+.lead .switch span {
+  border-color: #ffffff;
+}
+
+.lead .switch input:checked + span {
+  background: #ffffff;
+  color: var(--navy);
+}
+
+.lead .measures input {
+  accent-color: var(--gold);
 }
 
 .opening {
@@ -155,25 +184,26 @@ nav a[aria-current] {
 }
 
 .radar .disc {
-  fill: var(--sheet);
-  stroke: var(--ring);
+  fill: #16244d;
+}
+
+.radar :is(.disc, .ring) {
+  stroke: #3a4a78;
   stroke-width: 2.5;
 }
 
 .radar .ring {
   fill: none;
-  stroke: var(--ring);
-  stroke-width: 2.5;
 }
 
 .radar .core {
-  fill: var(--ink);
+  fill: #ffffff;
 }
 
 .radar text {
   font-size: 21px;
   text-anchor: middle;
-  fill: var(--ink);
+  fill: #ffffff;
 }
 
 .blip {
@@ -183,7 +213,7 @@ nav a[aria-current] {
 
 .blip text {
   paint-order: stroke;
-  stroke: var(--sheet);
+  stroke: #16244d;
   stroke-width: 6px;
   stroke-linejoin: round;
 }
@@ -197,28 +227,27 @@ nav a[aria-current] {
 }
 
 .blip .dot {
-  fill: var(--pale);
-  stroke: var(--sheet);
+  fill: #8793b5;
+  stroke: #16244d;
   stroke-width: 3;
   transition: fill 600ms;
 }
 
 .blip.middle .dot {
-  fill: var(--bar);
+  fill: #6d9bf2;
 }
 
 .blip.near .dot {
-  fill: var(--hazard);
+  fill: #f0636a;
 }
 
-.blip:hover .dot,
-.blip.followed .dot {
-  stroke: var(--ink);
+.blip:hover .dot {
+  stroke: #ffffff;
   stroke-width: 5;
 }
 
 .blip.followed .halo {
-  fill: var(--canary);
+  fill: var(--gold);
 }
 
 .blip.followed text {
@@ -256,7 +285,7 @@ nav a[aria-current] {
   align-items: center;
 }
 
-.story article:nth-child(even) > div {
+.story article:nth-child(even) > :first-child {
   order: 1;
 }
 
@@ -275,12 +304,314 @@ nav a[aria-current] {
   margin: 0.9rem 0 1.4rem;
 }
 
-.picture {
-  display: block;
-  outline-offset: 4px;
+.how {
+  padding-left: 0.9rem;
+  border-left: 3px solid var(--gold);
+  color: var(--muted);
+  font-size: 0.9688rem;
 }
 
-.picture img,
+.exhibit {
+  padding: clamp(1rem, 2.5vw, 1.75rem);
+  background: var(--sheet);
+}
+
+.exhibit h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1rem;
+}
+
+.exhibit .bar-list + h3 {
+  margin-top: 1.25rem;
+}
+
+.bar-list {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.bar-list :is(th, td) {
+  height: 1.75rem;
+  padding: 0;
+}
+
+.bar-list th {
+  width: 10.5rem;
+  padding-right: 0.75rem;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: left;
+}
+
+.bar-list th a {
+  text-decoration: none;
+}
+
+.bar-list th a:hover {
+  text-decoration: underline;
+}
+
+.bar-list .bar {
+  display: block;
+  border-radius: 3px;
+}
+
+.bar.bad {
+  background: var(--coral);
+}
+
+.bar-list .value {
+  width: 4rem;
+  padding-left: 0.6rem;
+  font-size: 0.9375rem;
+}
+
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 3px;
+}
+
+.tiles button {
+  display: grid;
+  place-content: center;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  font-size: clamp(0.55rem, 1.5vw, 0.9rem);
+  font-weight: 700;
+  line-height: 1.15;
+  cursor: pointer;
+}
+
+.tiles span {
+  font-size: 0.82em;
+  font-weight: 500;
+}
+
+.tiles button[aria-pressed="true"] {
+  outline: 3px solid var(--gold);
+  outline-offset: -1px;
+}
+
+.state-now {
+  min-height: 3.1em;
+  margin: 0 0 1rem !important;
+}
+
+.state-now strong {
+  display: block;
+  font-size: 1.2rem;
+}
+
+.shade-0 {
+  background: #eef2fb;
+  color: var(--ink);
+}
+
+.shade-1 {
+  background: #d3def7;
+  color: var(--ink);
+}
+
+.shade-2 {
+  background: #a9c0f1;
+  color: var(--ink);
+}
+
+.shade-3 {
+  background: #5f8ce3;
+  color: var(--ink);
+}
+
+.shade-4 {
+  background: #2456b8;
+  color: #ffffff;
+}
+
+.shade-5 {
+  background: #13244f;
+  color: #ffffff;
+}
+
+/* Ask: an invitation at the end of every page, and a panel that follows the reader. */
+.ask-strip {
+  display: grid;
+  grid-template-columns: minmax(14rem, 1fr) minmax(0, 2fr);
+  gap: 1rem clamp(1.5rem, 4vw, 3.5rem);
+  align-items: center;
+  margin-block: 1rem 3rem;
+}
+
+.ask-strip p {
+  margin: 0.4rem 0 0;
+  color: var(--muted);
+}
+
+.ideas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.ideas button {
+  padding: 0.5rem 0.85rem;
+  border: 1.5px solid var(--ink);
+  border-radius: 1.4rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9688rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ideas button:hover {
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.ask-open {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 5;
+  padding: 0.8rem 1.3rem;
+  border: 0;
+  border-radius: 1.6rem;
+  background: var(--gold);
+  color: var(--navy);
+  font: inherit;
+  font-weight: 700;
+  box-shadow: 0 6px 20px rgb(16 27 59 / 0.3);
+  cursor: pointer;
+}
+
+.ask-open:focus-visible {
+  outline-color: var(--ink);
+}
+
+.ask-panel {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 6;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(27rem, calc(100vw - 2rem));
+  height: min(38rem, calc(100vh - 2.5rem));
+  overflow: hidden;
+  border-radius: 0.75rem;
+  background: var(--sheet);
+  box-shadow: 0 16px 50px rgb(16 27 59 / 0.35);
+}
+
+.ask-panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.8rem 1.1rem;
+  background: var(--navy);
+  color: #ffffff;
+}
+
+.ask-panel h2 {
+  font-size: 1.1rem;
+}
+
+.ask-panel header button {
+  padding: 0.25rem 0.5rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.turns {
+  margin: 0;
+  padding: 1.1rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  font-size: 1rem;
+}
+
+.turns li + li {
+  margin-top: 1.5rem;
+}
+
+.turns p {
+  margin: 0 0 0.8rem;
+}
+
+.turns .question {
+  width: fit-content;
+  max-width: 90%;
+  margin-left: auto;
+  padding: 0.5rem 0.85rem;
+  border-radius: 0.75rem;
+  background: var(--page);
+  overflow-wrap: anywhere;
+}
+
+.turns .bar-list {
+  margin-bottom: 0.9rem;
+}
+
+.turns .bar-list th {
+  width: 8.5rem;
+}
+
+.turns .bar-list .value {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.turns .links {
+  display: grid;
+  gap: 0.25rem;
+  font-weight: 600;
+}
+
+.turns .problem {
+  margin-top: 0;
+}
+
+.guess strong {
+  display: block;
+  font-size: 1.3rem;
+  font-stretch: 112%;
+}
+
+.ask-panel form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.6rem;
+  align-items: end;
+  margin: 0;
+  padding: 0.8rem 1.1rem 1rem;
+  border-top: 1px solid var(--rule);
+}
+
+.ask-panel textarea {
+  padding: 0.55rem 0.7rem;
+  resize: none;
+}
+
 .dashboard img {
   display: block;
   width: 100%;
@@ -413,10 +744,12 @@ label {
   accent-color: var(--bar);
 }
 
+
 .company {
+  color: var(--navy);
   margin-top: 1.75rem;
   padding: 1rem 1.1rem;
-  background: var(--canary);
+  background: var(--gold);
 }
 
 .company h2 {
@@ -480,7 +813,7 @@ summary {
 .ranking tbody tr.followed {
   position: relative;
   z-index: 1;
-  background: var(--canary);
+  background: var(--gold);
 }
 
 .ranking tbody :is(td, th) {
@@ -771,7 +1104,7 @@ select {
 
 .chart .jump,
 .key {
-  fill: var(--canary-strong);
+  fill: var(--coral);
   stroke: var(--ink);
   stroke-width: 1.5;
 }
@@ -788,7 +1121,7 @@ select {
   height: 0.75em;
   border: 1.5px solid var(--ink);
   border-radius: 50%;
-  background: var(--canary-strong);
+  background: var(--coral);
 }
 
 form {
@@ -824,7 +1157,7 @@ textarea {
   border: 2px solid var(--ink);
   border-radius: 0.5rem;
   background: var(--ink);
-  color: var(--page);
+  color: #ffffff;
   font: inherit;
   font-weight: 650;
   cursor: pointer;
@@ -835,54 +1168,9 @@ textarea {
   cursor: default;
 }
 
-.examples {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1.25rem;
-  align-items: baseline;
-  margin-top: 1.25rem;
-}
-
-.examples button {
-  padding: 0.25rem 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-  cursor: pointer;
-}
-
-.waiting,
-.problem {
-  margin-top: 1.5rem;
-}
-
 .problem {
   padding: 0.8rem 1rem;
   border: 2px solid var(--ink);
-}
-
-.page .result {
-  padding: 1.25rem 1.25rem 0.5rem;
-  background: var(--sheet);
-}
-
-.result .bars :is(th, td) {
-  padding-inline: 0;
-}
-
-.result .bars th {
-  padding-right: 0.75rem;
-}
-
-.result mark {
-  display: inline-block;
-  margin: 0 0.4rem 0.4rem 0;
-  padding: 0.05rem 0.5rem;
-  background: var(--canary);
-  color: inherit;
 }
 
 .tooltip {
@@ -914,7 +1202,8 @@ footer p {
 }
 
 @media (max-width: 60rem) {
-  .lead,
+  .lead-inner,
+  .ask-strip,
   .list-top,
   .dashboard-top,
   .story article,
@@ -924,7 +1213,7 @@ footer p {
     row-gap: 1.25rem;
   }
 
-  .story article:nth-child(even) > div {
+  .story article:nth-child(even) > :first-child {
     order: 0;
   }
 
@@ -956,7 +1245,7 @@ footer p {
     z-index: 2;
     margin-inline: calc(-1 * var(--edge));
     padding: 0.6rem var(--edge);
-    background: var(--page);
+    background: var(--navy);
   }
 
   /* Still read aloud, but a pinned label would sit on top of the rows. */
@@ -976,6 +1265,18 @@ footer p {
 }
 
 @media (max-width: 36rem) {
+  .ask-panel {
+    right: 0;
+    bottom: 0;
+    width: 100vw;
+    height: min(85vh, 40rem);
+    border-radius: 0.75rem 0.75rem 0 0;
+  }
+
+  .exhibit {
+    margin-inline: calc(-1 * var(--edge));
+  }
+
   .bar-inner {
     padding-block: 0.6rem;
   }

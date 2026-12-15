@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ClassifyPage } from "./ClassifyPage";
+import { AskBox } from "./AskBox";
 import { CompanyPage } from "./CompanyPage";
 import { ComparePage } from "./ComparePage";
 import { DashboardPage } from "./DashboardPage";
@@ -12,7 +12,6 @@ const PAGES = [
   { page: "company", link: "#/company", name: "Look up a company" },
   { page: "compare", link: "#/compare", name: "Compare" },
   { page: "dashboard", link: "#/dashboard", name: "Dashboard" },
-  { page: "classify", link: "#/classify", name: "Try the classifier" },
 ] as const;
 
 async function load<T>(name: string): Promise<T> {
@@ -56,9 +55,7 @@ export function App() {
         </nav>
         </div>
       </header>
-      {route.page === "classify" ? (
-        <ClassifyPage />
-      ) : route.page === "dashboard" ? (
+      {route.page === "dashboard" ? (
         <DashboardPage slug={route.slug} />
       ) : failed ? (
         <main className="message">
@@ -70,6 +67,7 @@ export function App() {
       ) : (
         <main className="message">Loading the data</main>
       )}
+      {data && <AskBox route={route} {...data} />}
       <footer>
         <p>
           Built by Grishma Gajurel with public data from the CFPB, FDIC and HMDA. Not affiliated
@@ -83,5 +81,5 @@ export function App() {
 function Page({ route, ...data }: { route: Route; summary: Summary; companies: Companies }) {
   if (route.page === "company") return <CompanyPage {...data} slug={route.slug} />;
   if (route.page === "compare") return <ComparePage {...data} slugs={route.slugs} />;
-  return <Home summary={data.summary} />;
+  return <Home {...data} />;
 }

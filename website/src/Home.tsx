@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Bars } from "./Bars";
 import dashboard from "./dashboard.json";
 import {
   MEASURES,
@@ -8,19 +9,20 @@ import {
   ranked,
   rate,
   whole,
+  type Companies,
   type MeasureId,
+  type MonthRow,
   type Order,
   type Summary,
 } from "./data";
 import { findings } from "./findings";
-import fixesChart from "./posters/what-goes-wrong-chart.webp";
-import monthsChart from "./posters/getting-worse-chart.webp";
-import statesChart from "./posters/where-chart.webp";
+import { MonthlyChart } from "./MonthlyChart";
 import { Radar } from "./Radar";
 import { RankingTable } from "./RankingTable";
 import { companyLink, dashboardLink } from "./routes";
+import { StateMap } from "./StateMap";
 
-export function Home({ summary }: { summary: Summary }) {
+export function Home({ summary, companies }: { summary: Summary; companies: Companies }) {
   const [measureId, setMeasureId] = useState<MeasureId>("all_per_billion_deposits");
   const [order, setOrder] = useState<Order>("count");
   const [followed, setFollowed] = useState("JPMorgan Chase");
@@ -54,11 +56,12 @@ export function Home({ summary }: { summary: Summary }) {
   return (
     <main>
       <section className="lead">
+        <div className="lead-inner">
         <div className="controls">
           <h1>The biggest pile is not the biggest problem</h1>
           <p className="opening">
-            Big banks collect more complaints because they have more customers. Count for size, and
-            different names move to the center.
+            Big banks tend to collect more complaints: they have more customers. Adjust for size,
+            and different names move to the center.
           </p>
 
           <fieldset className="switch">
@@ -129,10 +132,12 @@ export function Home({ summary }: { summary: Summary }) {
         <figure className="scope">
           <Radar rows={rows} followed={company?.company ?? ""} onFollow={follow} />
           <figcaption>
-            Closer to the center means a higher place: the rings mark the top 5, 10 and 15. Bigger
+            Closer to the center means a higher place, and the top five are coral. The rings mark the
+            top 5, 10 and 15. Bigger
             dots have more complaints. Direction means nothing. Select a dot to follow it.
           </figcaption>
         </figure>
+        </div>
       </section>
 
       <section className="list">
@@ -169,7 +174,7 @@ export function Home({ summary }: { summary: Summary }) {
         </div>
       </section>
 
-      <Story summary={summary} />
+      <Story summary={summary} companies={companies} />
 
       <section className="reading">
         <h2>Before you judge a bank</h2>
@@ -187,61 +192,138 @@ export function Home({ summary }: { summary: Summary }) {
   );
 }
 
-/** Each chapter makes one point, then opens the dashboard page that shows it in full. */
-function Story({ summary }: { summary: Summary }) {
+/** Each chapter makes one point, shows it, says how to read it, then opens the full page. */
+function Story({ summary, companies }: { summary: Summary; companies: Companies }) {
   const found = findings(summary);
   const where = dashboard.pages.find((page) => page.slug === "where")!;
-  const chapters = [
-    {
-      slug: "getting-worse",
-      ...found.find((f) => f.about === "change"),
-      picture: monthsChart,
-      size: [1144, 614],
-      alt: "A grid of every company by month since 2022. Squares darken toward 2026, which means more complaints than that company's average.",
-      link: "See every company month by month",
-    },
-    {
-      slug: "what-goes-wrong",
-      ...found.find((f) => f.about === "replies"),
-      picture: fixesChart,
-      size: [1144, 794],
-      alt: "A grid showing what share of each company's complaints is about each product, beside bars showing how often complaints end with money or another fix.",
-      link: "See what people report, and who fixes it",
-    },
-    {
-      slug: "where",
-      title: where.headline,
-      text: where.lead,
-      picture: statesChart,
-      size: [1144, 644],
-      alt: "A map where every state is a square of the same size. Georgia, South Carolina, Mississippi, Florida and Texas are among the darkest.",
-      link: "Explore the states",
-    },
-  ];
+  const together = allTogether(companies);
+  const early = average(together.slice(0, 3));
+  const late = average(together.slice(-3));
+  const tallest = together.reduce((a, b) => (b.complaints > a.complaints ? b : a), together[0]!);
+
+  const changes = ranked(summary, "all_per_billion_deposits", "size")
+    .filter((row) => row.rate_change_pct !== null)
+    .toSorted((a, b) => b.rate_change_pct! - a.rate_change_pct!)
+    .map((row) => ({
+      name: row.company,
+      value: row.rate_change_pct!,
+      label: `${row.rate_change_pct! > 0 ? "+" : ""}${Math.round(row.rate_change_pct!)}%`,
+      tone: row.rate_change_pct! > 0 ? ("bad" as const) : undefined,
+      href: companyLink(row.company),
+    }));
+  const fixes = summary.responses
+    .toSorted((a, b) => b.relief_pct - a.relief_pct)
+    .map((row) => ({
+      name: row.company.replace(/ \(.*\)$/, ""),
+      value: row.relief_pct,
+      label: `${row.relief_pct.toFixed(0)}%`,
+      href: companyLink(row.company),
+    }));
+  const few = fixes.length > 12;
+
   return (
     <section className="story" aria-label="What the complaints show">
-      {chapters
-        .filter((chapter) => chapter.title)
-        .map((chapter) => (
-          <article key={chapter.slug}>
-            <div>
-              <h2>{chapter.title}</h2>
-              <p>{chapter.text}</p>
-              <a className="action" href={dashboardLink(chapter.slug)}>
-                {chapter.link}
-              </a>
-            </div>
-            <a className="picture" href={dashboardLink(chapter.slug)} tabIndex={-1}>
-              <img
-                src={chapter.picture}
-                alt={chapter.alt}
-                width={chapter.size[0]}
-                height={chapter.size[1]}
-                loading="lazy"
-              />
-            </a>
-          </article>
-        ))}
+      <Chapter
+        title={found.find((f) => f.about === "change")?.title}
+        text={found.find((f) => f.about === "change")?.text}
+        how="Bars to the right drew more complaints for their size than a year ago. Bars to the left drew fewer."
+        link={["See last year and this year side by side", "getting-worse"]}
+      >
+        <Bars rows={changes} caption="Change in complaints for their size, against the year before" />
+      </Chapter>
+
+      {together.length > 6 && (
+        <Chapter
+          title={`Together, complaints are ${(late / early).toFixed(1)} times what they were`}
+          text={`All ${Object.keys(companies).length} companies drew about ${whole(early)} complaints a month from ${month(together[0]!.month)} to ${month(together[2]!.month)}, and ${whole(late)} in the latest three months. Credit reporting is left out.`}
+          how={`Each point is one month. The tallest is ${month(tallest.month)}, when ${tallest.companies_jumping} companies had an unusual jump at once.`}
+          link={["See every company month by month", "getting-worse"]}
+        >
+          <MonthlyChart company="All companies" history={together} height={320} />
+        </Chapter>
+      )}
+
+      <Chapter
+        title={found.find((f) => f.about === "replies")?.title}
+        text={found.find((f) => f.about === "replies")?.text}
+        how={`Each bar is the share of a company's closed complaints that ended with money or another fix.${few ? " Only the five highest and five lowest are shown." : ""}`}
+        link={["See what people report, and who fixes it", "what-goes-wrong"]}
+      >
+        {few ? (
+          <>
+            <h3>Most fixes</h3>
+            <Bars rows={fixes.slice(0, 5)} caption="The five highest shares of fixes" />
+            <h3>Fewest fixes</h3>
+            <Bars
+              rows={fixes.slice(-5).map((row) => ({ ...row, tone: "bad" as const }))}
+              most={fixes[0]!.value}
+              caption="The five lowest shares of fixes"
+            />
+          </>
+        ) : (
+          <Bars rows={fixes} caption="Share of complaints closed with a fix" />
+        )}
+      </Chapter>
+
+      <Chapter
+        title={where.headline}
+        text={where.lead}
+        how="Every state is the same size, so small ones are not hidden. Darker means more complaints per 100,000 people. Point at a state to read it."
+        link={["Explore the states by product", "where"]}
+      >
+        <StateMap />
+      </Chapter>
     </section>
   );
 }
+
+function Chapter({
+  title,
+  text,
+  how,
+  link: [label, slug],
+  children,
+}: {
+  title?: string;
+  text?: string;
+  how: string;
+  link: [string, string];
+  children: ReactNode;
+}) {
+  if (!title) return null;
+  return (
+    <article>
+      <div>
+        <h2>{title}</h2>
+        <p>{text}</p>
+        <p className="how">
+          <strong>How to read it.</strong> {how}
+        </p>
+        <a className="action" href={dashboardLink(slug)}>
+          {label}
+        </a>
+      </div>
+      <div className="exhibit">{children}</div>
+    </article>
+  );
+}
+
+/** Every company added up, month by month. */
+function allTogether(companies: Companies): MonthRow[] {
+  const months = new Map<string, MonthRow>();
+  for (const { history } of Object.values(companies)) {
+    for (const row of history) {
+      const sum = months.get(row.month);
+      if (!sum) months.set(row.month, { ...row, is_jump: false, main_product: null });
+      else {
+        sum.complaints += row.complaints;
+        sum.expected += row.expected;
+        sum.companies_jumping = Math.max(sum.companies_jumping, row.companies_jumping);
+      }
+    }
+  }
+  return [...months.values()].sort((a, b) => a.month.localeCompare(b.month));
+}
+
+const average = (rows: MonthRow[]) =>
+  rows.reduce((sum, row) => sum + row.complaints, 0) / Math.max(rows.length, 1);

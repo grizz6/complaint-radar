@@ -110,7 +110,7 @@ def create_app(model_path: Path | None = None) -> FastAPI:
         return {
             "service": "Complaint Radar classifier",
             "status": "running",
-            "website": "https://complaint-radar-site.onrender.com/#/classify",
+            "website": "https://complaint-radar-site.onrender.com",
         }
 
     @app.get("/health")

@@ -27,7 +27,7 @@ account. The [dashboard guide](docs/dashboard.md) explains every chart and where
 | 3 | Tableau dashboard | [Live](https://public.tableau.com/views/ComplaintRadar_17972048001850/Theradar) |
 | 4 | [Complaint classifier](docs/classifier.md) and [unusual jumps in complaints](docs/jumps.md) per company | Done |
 | 5 | [Statistical study](docs/form_change.md): did the new complaint form in August 2023 shift the numbers? | Done |
-| 6 | Public website with bank lookup and a live classifier demo | [Live](https://complaint-radar-site.onrender.com); daily data updates still to come |
+| 6 | Public website with bank lookup, an ask box and a live classifier | [Live](https://complaint-radar-site.onrender.com); daily data updates still to come |
 
 Details: [progress](docs/progress.md), [architecture](docs/architecture.md),
 [decisions](docs/decisions.md), [data profile](docs/data_profile.md),
@@ -72,7 +72,7 @@ uv run complaint-radar website-data
 cd website && npm ci && npm run dev
 ```
 
-The classifier page also needs the trained model (see the [classifier report](docs/classifier.md#reproducing-it)) and its
+Reading a pasted complaint in the ask box also needs the trained model (see the [classifier report](docs/classifier.md#reproducing-it)) and its
 service, in a second terminal:
 
 ```bash
