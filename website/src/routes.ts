@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-/** Addresses live after the #, because GitHub Pages serves only one real page. */
+/** Addresses live after the #, so the host serves one real page and needs no redirect rules. */
 export type Route =
   | { page: "home" }
   | { page: "company"; slug: string | null }

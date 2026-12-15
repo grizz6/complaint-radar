@@ -92,7 +92,7 @@ Data files are never committed. Tests that need the local samples skip when they
 | `dashboards/` | Turns the result tables into Tableau data files |
 | `website/` | The public website (React), with its own packages |
 | `api/` | The classifier service behind the website (FastAPI), with its own environment |
-| `render.yaml` | Setup of the free server that runs the classifier service |
+| `render.yaml` | Setup of the website and the free server that runs the classifier service, both on Render |
 | `docs/` | Progress log, data access log, data profile and decisions |
 
 ## Built with
