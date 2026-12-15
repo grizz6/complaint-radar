@@ -5,11 +5,13 @@ interface Props {
   rows: Ranking[];
   order: Order;
   rateUnit: string;
+  /** Share of complaints closed with a fix, by company. */
+  fixes: Map<string, number>;
   followed: string;
   onFollow: (company: string) => void;
 }
 
-export function RankingTable({ rows, order, rateUnit, followed, onFollow }: Props) {
+export function RankingTable({ rows, order, rateUnit, fixes, followed, onFollow }: Props) {
   const body = useRef<HTMLTableSectionElement>(null);
   const positions = useRef(new Map<string, number>());
 
@@ -48,6 +50,9 @@ export function RankingTable({ rows, order, rateUnit, followed, onFollow }: Prop
           <th scope="col" className="change">
             {order === "count" ? "Count" : "Rate"} vs. year before
           </th>
+          <th scope="col" className="fixes">
+            Fixed
+          </th>
         </tr>
       </thead>
       <tbody ref={body}>
@@ -81,6 +86,7 @@ export function RankingTable({ rows, order, rateUnit, followed, onFollow }: Prop
                   : row.rate_change_pct,
               )}
             </td>
+            <td className="fixes">{fixes.get(row.company)?.toFixed(0) ?? "0"}%</td>
           </tr>
         ))}
       </tbody>

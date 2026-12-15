@@ -5,46 +5,28 @@
    "slug": "the-radar",
    "name": "The radar",
    "view": "Theradar",
-   "height": 1590,
+   "height": 960,
    "headline": "The biggest pile is not the biggest problem",
-   "lead": "Big banks tend to collect more complaints: they have more customers. Count complaints and JPMorgan Chase is 2nd. Divide by deposits and it falls to 20th, while Bread Financial climbs from 8th to 1st.",
-   "note": "Card lenders such as Bread Financial and Synchrony hold few deposits for their number of customers, which pushes them toward the center."
+   "lead": "By count, JPMorgan Chase is 2nd. For its size it is 20th, and Bread Financial climbs from 8th to 1st.",
+   "note": "Card lenders such as Bread Financial hold few deposits for their number of customers, which pulls them toward the center."
   },
   {
-   "slug": "getting-worse",
-   "name": "Getting worse",
-   "view": "Gettingworse",
-   "height": 1920,
-   "headline": "21 of 23 drew more complaints for their size",
-   "lead": "Complaints grew faster than deposits almost everywhere. Huntington rose most, by 78%, though from a low start: 5.6 to 9.9 per $1 billion. Only Capital One and SoFi fell.",
-   "note": "Complaints to the CFPB are growing overall, so compare each company with the others before blaming it alone."
+   "slug": "who-fixes-it",
+   "name": "Who fixes it",
+   "view": "Whofixesit",
+   "height": 960,
+   "headline": "Five banks are getting worse and fixing less",
+   "lead": "Synchrony, Barclays US, PNC, USAA and M&T Bank rise faster than the middle bank, and give money back less often.",
+   "note": "A fix means the company closed the complaint with money or another remedy. The data does not say how many days a reply took."
   },
   {
-   "slug": "what-goes-wrong",
-   "name": "What goes wrong",
-   "view": "Whatgoeswrong",
-   "height": 1470,
-   "headline": "Nearly all reply on time. Far fewer make it right.",
-   "lead": "27 of 29 companies answered at least 99% of complaints on time. What the customer gets differs far more: Citibank closed 45% with money or another fix, and several mortgage and loan servicers almost none.",
-   "note": "The CFPB records whether a reply was on time, not how many days it took. Synchrony was lowest, at 96%. Rocket Mortgage includes Mr. Cooper."
-  },
-  {
-   "slug": "where",
-   "name": "Where",
-   "view": "Where",
-   "height": 1380,
-   "headline": "The South speaks up most",
-   "lead": "Georgia files 392 complaints per 100,000 people, then South Carolina and Mississippi. This counts every company, and leaves out credit reporting at first because it is 91% of all complaints.",
-   "note": "A high rate can mean more problems, or more people who know where to complain."
-  },
-  {
-   "slug": "one-company",
-   "name": "One company",
-   "view": "Onecompany",
-   "height": 1310,
-   "headline": "Now look up yours",
-   "lead": "Choose a company to see its place on each measure, its busiest months, what people complain about and how often they get something back.",
-   "note": "Places run from most complaints for its size to fewest. Merged companies count as one."
+   "slug": "what-and-where",
+   "name": "What and where",
+   "view": "Whatandwhere",
+   "height": 860,
+   "headline": "Per person, Georgia files 6 times as many as Vermont",
+   "lead": "392 per 100,000 people, against 64. South Carolina and Mississippi come next. Choose a problem to see where it is reported most.",
+   "note": "Counts every company, not only the large banks. Credit reporting is left out, because it is far larger than everything else together."
   }
  ],
  "states": [
@@ -519,6 +501,12 @@
  ],
  "products": [
   {
+   "name": "All except credit reporting",
+   "rate": 195.785,
+   "complaints": 662061,
+   "change": 11.7
+  },
+  {
    "name": "Debt collection",
    "rate": 95.589,
    "complaints": 323242,
@@ -531,13 +519,13 @@
    "change": 12.1
   },
   {
-   "name": "Checking, savings",
+   "name": "Checking or savings account",
    "rate": 26.762,
    "complaints": 90498,
    "change": 13.6
   },
   {
-   "name": "Money transfer, crypto",
+   "name": "Money transfer or virtual currency",
    "rate": 11.241,
    "complaints": 38012,
    "change": -52.9
@@ -549,7 +537,7 @@
    "change": 50.2
   },
   {
-   "name": "Vehicle loan",
+   "name": "Vehicle loan or lease",
    "rate": 7.75,
    "complaints": 26208,
    "change": 38.5
@@ -561,7 +549,7 @@
    "change": -1.5
   },
   {
-   "name": "Payday, personal loan",
+   "name": "Payday, title or personal loan",
    "rate": 5.851,
    "complaints": 19784,
    "change": 64.5
@@ -573,7 +561,7 @@
    "change": -0.1
   },
   {
-   "name": "Debt management",
+   "name": "Debt or credit management",
    "rate": 1.316,
    "complaints": 4451,
    "change": 4.8

@@ -9,7 +9,7 @@ import { useRoute, type Route } from "./routes";
 
 const PAGES = [
   { page: "home", link: "#/", name: "The radar" },
-  { page: "company", link: "#/company", name: "Look up a company" },
+  { page: "company", link: "#/company", name: "Look up a bank" },
   { page: "compare", link: "#/compare", name: "Compare" },
   { page: "dashboard", link: "#/dashboard", name: "Dashboard" },
 ] as const;
@@ -24,6 +24,8 @@ export function App() {
   const route = useRoute();
   const [data, setData] = useState<{ summary: Summary; companies: Companies } | null>(null);
   const [failed, setFailed] = useState(false);
+  // The last bank someone looked at stays chosen on the radar and in the dashboard.
+  const [chosen, setChosen] = useState<string | null>(null);
   // Each dashboard page counts as a page of its own.
   const here = route.page === "dashboard" ? `dashboard/${route.slug}` : route.page;
   const shown = useRef(here);
@@ -58,14 +60,14 @@ export function App() {
         </div>
       </header>
       {route.page === "dashboard" ? (
-        <DashboardPage slug={route.slug} />
+        <DashboardPage slug={route.slug} chosen={chosen} />
       ) : failed ? (
         <main className="message">
           <h1>The complaint data did not load</h1>
           <p>Check your connection, then reload the page.</p>
         </main>
       ) : data ? (
-        <Page route={route} {...data} />
+        <Page route={route} {...data} chosen={chosen} onChoose={setChosen} />
       ) : (
         <main className="message">Loading the data</main>
       )}
@@ -80,8 +82,25 @@ export function App() {
   );
 }
 
-function Page({ route, ...data }: { route: Route; summary: Summary; companies: Companies }) {
-  if (route.page === "company") return <CompanyPage {...data} slug={route.slug} />;
+function Page({
+  route,
+  summary,
+  companies,
+  chosen,
+  onChoose,
+}: {
+  route: Route;
+  summary: Summary;
+  companies: Companies;
+  chosen: string | null;
+  onChoose: (company: string) => void;
+}) {
+  const data = { summary, companies };
+  if (route.page === "company")
+    return <CompanyPage {...data} slug={route.slug} onChoose={onChoose} />;
   if (route.page === "compare") return <ComparePage {...data} slugs={route.slugs} />;
-  return <Home {...data} />;
+  const slug = route.page === "home" ? route.slug : null;
+  return (
+    <Home key={slug} summary={summary} slug={slug} chosen={chosen} onChoose={onChoose} />
+  );
 }

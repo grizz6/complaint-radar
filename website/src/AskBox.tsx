@@ -39,9 +39,8 @@ function suggestions(route: Route, names: string[]): string[] {
     return [`Compare ${names.join(" and ")}`, "Which of them gives money back more often?"];
   if (route.page === "dashboard") {
     const byPage: Record<string, string[]> = {
-      "getting-worse": ["Who is rising fastest?", "What counts as an unusual jump?"],
-      "what-goes-wrong": ["Who gives money back most often?", "What do people complain about?"],
-      where: ["Which states complain the most?", "Where did complaints grow fastest?"],
+      "who-fixes-it": ["Who gives money back most often?", "Who is rising fastest?"],
+      "what-and-where": ["Which states complain the most?", "Where did complaints grow fastest?"],
     };
     const here = byPage[route.slug ?? ""];
     if (here) return [...here, "Can I trust these numbers?"];
@@ -109,10 +108,7 @@ export function AskBox({ route, summary, companies }: Props) {
   return (
     <>
       <section className="ask-strip" aria-labelledby="ask-title">
-        <div>
-          <h2 id="ask-title">Ask about these numbers</h2>
-          <p>Name a bank, a state or a product. You can also paste a complaint.</p>
-        </div>
+        <h2 id="ask-title">Ask about these numbers</h2>
         <div className="ideas">
           {ideas.map((idea) => (
             <button key={idea} type="button" onClick={() => ask(idea)}>
