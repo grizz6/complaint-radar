@@ -1076,33 +1076,37 @@ select {
 }
 
 /* The dashboard is 1,200 pixels wide, a little more than the text column. */
+/* As wide as the window allows, centered on the column of text. */
 .viz {
   position: relative;
-  width: 1200px;
-  margin-left: calc(50% - 600px);
+  left: 50%;
   overflow: hidden;
+  translate: -50%;
   border-radius: 0.9rem;
 }
 
-.viz iframe {
-  display: block;
-  width: 100%;
+.viz-stage {
+  width: 1200px;
   margin-top: -54px;
-  border: 0;
+  transform-origin: 0 54px;
+  transition: opacity 200ms;
 }
 
-/* The picture lies on top until the live page is ready. The live page must not be hidden in any
-   other way: browsers put off drawing a frame nobody can see, so it would appear blank. */
+.viz-stage tableau-viz {
+  display: block;
+}
+
+.viz.turning .viz-stage {
+  opacity: 0.35;
+}
+
+/* The picture lies on top until the live page is ready, and is then taken away. */
 .viz img {
   position: absolute;
   inset: 0 0 auto;
   z-index: 1;
-  transition: opacity 400ms;
-}
-
-.viz.live img {
-  opacity: 0;
-  pointer-events: none;
+  width: 100%;
+  height: auto;
 }
 
 .viz-state {

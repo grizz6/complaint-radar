@@ -197,6 +197,11 @@ sources:
         params: {id: "{postal}POP"}
         format: csv (observation_date, value in thousands of persons)
         notes: "Live 2026-12-11: no key needed. FRED (Federal Reserve Bank of St. Louis) republishes the Census Bureau's annual resident population estimates; series pages list 'Source: U.S. Census Bureau', units 'Thousands of Persons', frequency Annual. Latest observation 2025. PRPOP returns 404, so Puerto Rico is not covered."
+      - name: state_outlines
+        kind: file
+        url: https://www2.census.gov/geo/tiger/GENZ2025/shp/cb_2025_us_state_20m.zip
+        format: zip containing one shapefile
+        notes: "Live 2026-12-15: 184,850 bytes, 50 states, DC and Puerto Rico. Cartographic boundary file, 1:20,000,000. The dashboard's map is drawn from it; it holds no statistics."
       - name: manual_inbox
         kind: manual
         inbox: data/inbox/census/

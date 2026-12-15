@@ -158,3 +158,6 @@
   now stays until the live page is drawn), compare links that repeat a company, and the width on the smallest phones.
 - **One connected story (2026-12-15):** one chosen bank now runs through the website and the dashboard. The home page went
   from six sections to two pictures, the dashboard from 19 charts to 7 linked ones, and looking up a bank is a search.
+- **A real map (2026-12-15):** the dashboard draws the Census Bureau's state outlines. Clicking a state shows its problems
+  against the whole country, and clicking a problem recolors the map. The website and the dashboard now share the chosen
+  bank in both directions, and the dashboard works in windows from 736 pixels wide.

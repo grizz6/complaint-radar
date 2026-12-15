@@ -9,6 +9,7 @@ import { ComparePage } from "./ComparePage";
 import { DashboardPage } from "./DashboardPage";
 import { change, ordinal, rate, share, type Companies, type Ranking, type Summary } from "./data";
 import { Home } from "./Home";
+import type { Viz } from "./tableau";
 import { field, verdict } from "./standing";
 import { ticks } from "./MonthlyChart";
 import { compareLink, parseRoute, slugOf } from "./routes";
@@ -86,6 +87,11 @@ function order(): (string | null)[] {
     .map((button) => button.textContent);
 }
 
+vi.mock("./tableau", async (original) => ({
+  ...(await original<typeof import("./tableau")>()),
+  loadTableau: async () => {}, // the tests never go online
+}));
+
 test("switching to size rearranges the ranking", () => {
   render(<Home summary={summary} />);
   expect(order()).toEqual(["Giant Bank", "Steady Bank", "Small Bank"]);
@@ -124,36 +130,77 @@ test("an address can open the radar on one bank", () => {
   expect((screen.getByLabelText("For its size") as HTMLInputElement).checked).toBe(true);
 });
 
-test("the dashboard shows a picture until Tableau has drawn the page", () => {
+test("the dashboard is loaded once, follows the site and tells it what was clicked", async () => {
   vi.stubGlobal("matchMedia", () => ({
     matches: true,
     addEventListener: () => {},
     removeEventListener: () => {},
   }));
-  const { container } = render(<DashboardPage slug="what-and-where" chosen="Rocket Mortgage (with Mr. Cooper)" />);
-  const frame = container.querySelector("iframe")!;
-  const tell = (data: string, origin = "https://public.tableau.com") =>
-    act(() => {
-      window.dispatchEvent(
-        new MessageEvent("message", { data, origin, source: frame.contentWindow }),
-      );
-    });
+  const onChoose = vi.fn();
+  const full = "Rocket Mortgage (with Mr. Cooper)";
+  const page = (slug: string, chosen: string) => (
+    <DashboardPage slug={slug} chosen={chosen} banks={[full, "Ally"]} onChoose={onChoose} />
+  );
+  const { container, rerender } = render(page("the-radar", full));
   const box = container.querySelector(".viz")!;
-  // The bank chosen on the site is already chosen when the dashboard opens.
-  expect(frame.src).toContain("&Company=Rocket%20Mortgage");
   expect(box.className).toBe("viz loading");
-  tell("tableau.completed", "https://example.com");
-  expect(box.className).toBe("viz loading");
-  tell('{"name":"vizloaderror","response":{"status":404}}');
-  expect(box.className).toBe("viz missing");
-  expect(screen.getByRole("status").textContent).toContain("not available right now");
-  vi.useFakeTimers();
-  tell("tableau.completed");
-  act(() => vi.advanceTimersByTime(700));
-  vi.useRealTimers();
+  await vi.waitFor(() => expect(container.querySelector("tableau-viz")).toBeTruthy());
+  const viz = container.querySelector("tableau-viz") as Viz;
+  // A bank in the address would hide every other bank, so it is passed on once the page is open.
+  expect(viz.src.endsWith("/Theradar")).toBe(true);
+  expect(viz.childElementCount).toBe(0);
+
+  const offered = (name: string, ...values: string[]) => ({
+    name,
+    currentValue: { value: values[0] },
+    allowableValues: { allowableValues: values.map((value) => ({ value })) },
+  });
+  const workbook = {
+    activeSheet: { name: "The radar", worksheets: [] },
+    activateSheetAsync: vi.fn(async () => {}),
+    getParametersAsync: async () => [
+      offered("Company", "Synchrony", "Rocket Mortgage", "Ally"),
+      offered("Product", "Mortgage", "All combined"),
+      offered("State", "Ohio"),
+    ],
+    changeParameterValueAsync: vi.fn(async (_name: string, _value: string) => {}),
+  };
+  viz.workbook = workbook;
+  await act(async () => void viz.dispatchEvent(new CustomEvent("firstinteractive")));
   expect(box.className).toBe("viz live");
-  // Tableau cannot tell the site when someone changes page in it, so the site has the button.
+  expect(container.querySelector(".viz img")).toBeNull();
+  // Clicks saved with the published dashboard are undone, if it offers that choice.
+  expect(workbook.changeParameterValueAsync.mock.calls).toEqual([
+    ["Company", "Rocket Mortgage"],
+    ["Product", "All combined"],
+  ]);
+
+  // Another page opens in the same dashboard, and another bank is passed on.
+  await act(async () => rerender(page("what-and-where", "Ally")));
+  expect(workbook.activateSheetAsync).toHaveBeenCalledWith("What and where");
+  expect(workbook.changeParameterValueAsync).toHaveBeenCalledWith("Company", "Ally");
+  expect(container.querySelector("tableau-viz")).toBe(viz);
   expect(screen.getByRole("link", { name: "Look up a bank" }).getAttribute("href")).toBe("#/company");
+
+  // A click inside Tableau comes back with the name the rest of the site uses.
+  const parameter = { name: "Company", currentValue: { value: "Rocket Mortgage" } };
+  const detail = { getParameterAsync: async () => parameter };
+  await act(async () => void viz.dispatchEvent(new CustomEvent("parameterchanged", { detail })));
+  expect(onChoose).toHaveBeenCalledWith(full);
+});
+
+test("the dashboard keeps its picture when Tableau is not available", async () => {
+  vi.stubGlobal("matchMedia", () => ({
+    matches: true,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+  const { container } = render(<DashboardPage slug="who-fixes-it" />);
+  await vi.waitFor(() => expect(container.querySelector("tableau-viz")).toBeTruthy());
+  const viz = container.querySelector("tableau-viz")!;
+  act(() => void viz.dispatchEvent(new CustomEvent("vizloaderror")));
+  expect(container.querySelector(".viz")!.className).toBe("viz missing");
+  expect(container.querySelector(".viz img")).toBeTruthy();
 });
 
 test("following a company shows both of its places", () => {
