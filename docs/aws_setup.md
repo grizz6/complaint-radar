@@ -172,3 +172,48 @@ In the console: **IAM**, **Users**, `complaint-radar-deployer`, **Permissions** 
 Add the new policy first, so the key always has working access. The budgets and access stacks are changed
 rarely and on purpose need administrator rights: attach `AdministratorAccess` again for that one deployment,
 then remove it.
+
+## Daily website data
+
+The workflow `.github/workflows/daily-website-data.yml` copies four result files from AWS to the website each day
+at 12:47 UTC. Temporary access without a stored key was the first plan, but AWS blocks it for this account type
+(`iam:*Provider*` in the [managed policies](https://docs.aws.amazon.com/accounts/latest/reference/scps-and-rcps-for-projects.html)).
+It uses a separate key that can only read those four files.
+
+**1. Create the user.** In the console: **IAM**, **Users**, **Create user**, name `complaint-radar-website`, console
+access **off**, no permissions yet. Open the user, then **Add permissions**, **Create inline policy**, **JSON**. Paste
+this with `BUCKET` replaced by the data bucket's name (all four lines), and name it `read-website-results`:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadWebsiteResults",
+      "Effect": "Allow",
+      "Action": "s3:GetObject",
+      "Resource": [
+        "arn:aws:s3:::BUCKET/processed/mart_company_rankings/mart_company_rankings.parquet",
+        "arn:aws:s3:::BUCKET/processed/mart_company_responses/mart_company_responses.parquet",
+        "arn:aws:s3:::BUCKET/processed/mart_company_jumps/mart_company_jumps.parquet",
+        "arn:aws:s3:::BUCKET/processed/mart_company_monthly/mart_company_monthly.parquet"
+      ]
+    }
+  ]
+}
+```
+
+**2. Save four secrets** in the GitHub repository under **Settings**, **Secrets and variables**, **Actions**:
+
+| Secret | Where it comes from |
+|---|---|
+| `WEBSITE_AWS_ACCESS_KEY_ID` | The new user's **Security credentials**, **Create access key**, **Application running outside AWS** |
+| `WEBSITE_AWS_SECRET_ACCESS_KEY` | The same screen, shown once |
+| `DATA_BUCKET` | The data bucket's name, in the S3 console |
+| `RENDER_DEPLOY_HOOK` | Render, `complaint-radar-site`, **Settings**, **Deploy Hook** |
+
+**3. Run it once** from the repository's **Actions** tab: **Daily website data**, **Run workflow**.
+
+Replace the key about every 90 days: create a second one, update the two secrets, run the workflow, then delete the
+old key. GitHub emails the repository owner if a run fails, and pauses schedules in public repositories after 60 days
+without any repository activity.

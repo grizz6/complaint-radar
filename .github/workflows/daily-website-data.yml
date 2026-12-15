@@ -1,0 +1,70 @@
+name: Daily website data
+
+# The AWS job refreshes the results at 11:30 UTC and takes a few minutes.
+on:
+  schedule:
+    - cron: "47 12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write # replaces the two data files on the website-files release
+
+concurrency:
+  group: daily-website-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SITE: https://complaint-radar-site.onrender.com
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install Python and dependencies
+        run: uv sync --locked --no-dev
+
+      - name: Read the four result files from AWS
+        env:
+          # This key can read these four files and nothing else (docs/aws_setup.md).
+          AWS_ACCESS_KEY_ID: ${{ secrets.WEBSITE_AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.WEBSITE_AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: us-east-2
+          DATA_BUCKET: ${{ secrets.DATA_BUCKET }}
+        run: |
+          mkdir results
+          for name in rankings responses jumps monthly; do
+            table="mart_company_$name"
+            aws s3 cp --only-show-errors \
+              "s3://$DATA_BUCKET/processed/$table/$table.parquet" "results/$table.parquet"
+          done
+
+      - name: Build the website's data files
+        run: uv run --no-sync complaint-radar website-data --source results
+
+      - name: Compare with the live website
+        id: compare
+        # Checking the site itself, not the release, means a failed publish is retried tomorrow.
+        run: |
+          changed=false
+          for name in summary companies; do
+            curl -fsSL --retry 3 --max-time 60 -o "live-$name.json" "$SITE/data/$name.json"
+            cmp --silent "live-$name.json" "website/public/data/$name.json" || changed=true
+          done
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+          echo "New numbers to publish: $changed" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish the new files
+        if: steps.compare.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          gh release upload website-files --clobber --repo "$GITHUB_REPOSITORY" \
+            website/public/data/summary.json website/public/data/companies.json
+          curl -fsS --retry 3 --max-time 60 -o /dev/null "$DEPLOY_HOOK"
