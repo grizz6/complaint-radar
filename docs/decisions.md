@@ -72,6 +72,7 @@
 | 2026-12-14 | The website is static pages with small data files; only the classifier will need a server | Pages stay online and fast for free, and a sleeping free server delays only the classifier page |
 | 2026-12-14 | The website will use GitHub Pages, and Render's free plan for the classifier | Both cost nothing. Hugging Face now needs a paid plan for this kind of app |
 | 2026-12-15 | The website moves from GitHub Pages to a Render static site | Griz wants both parts in one place. Render serves static sites for free, they never sleep and they use none of the 750 free server hours |
+| 2026-12-15 | The classifier server stays on Render's free plan and is allowed to sleep | Another project on the same account stays awake all month and uses about 744 of the 750 shared free hours. The first visitor after a quiet spell waits about a minute |
 | 2026-12-14 | The classifier service has its own environment with scikit-learn fixed at 1.10.0 | The server needs no PyTorch or MLflow, and a saved model opens reliably only with the version that made it |
 | 2026-12-14 | Typed complaints travel in the request body and are never stored or logged | People may paste personal details despite the warning, and servers usually log addresses |
 | 2026-12-14 | The website's data files and the trained model are attached to a GitHub release, not committed | Keeps data and large files out of the repository. The server checks the model's checksum before opening it |
