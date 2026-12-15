@@ -32,6 +32,12 @@ def client(tmp_path_factory: pytest.TempPathFactory) -> Iterator[TestClient]:
         yield client
 
 
+def test_main_address_says_it_is_running(client: TestClient) -> None:
+    answer = client.get("/")
+    assert answer.status_code == 200
+    assert answer.json()["status"] == "running"
+
+
 def test_ranks_every_product_and_names_its_clues(client: TestClient) -> None:
     answer = client.post(
         "/classify", json={"text": "My home loan escrow account was wrong this year"}

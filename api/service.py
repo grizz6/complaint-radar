@@ -94,6 +94,14 @@ def create_app(model_path: Path | None = None) -> FastAPI:
         allow_headers=["Content-Type"],
     )
 
+    @app.get("/")
+    def home() -> dict[str, str]:
+        return {
+            "service": "Complaint Radar classifier",
+            "status": "running",
+            "website": "https://grizz6.github.io/complaint-radar/#/classify",
+        }
+
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ready"}
