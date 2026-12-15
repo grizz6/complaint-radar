@@ -1,0 +1,45 @@
+{
+  "period": "November 2025 to October 2026",
+  "pages": [
+    {
+      "slug": "the-radar",
+      "name": "The radar",
+      "view": "Theradar",
+      "height": 1010,
+      "headline": "The biggest pile is not the biggest problem",
+      "lead": "Big banks collect more complaints because they have more customers. Count complaints and JPMorgan Chase is 2nd. Divide by deposits and it falls to 20th, while Bread Financial climbs from 8th to 1st."
+    },
+    {
+      "slug": "getting-worse",
+      "name": "Getting worse",
+      "view": "Gettingworse",
+      "height": 1560,
+      "headline": "21 of 23 drew more complaints for their size",
+      "lead": "Complaints grew faster than deposits almost everywhere. Huntington rose most, by 78%, though from a low start: 5.6 to 9.9 per $1 billion. Only Capital One and SoFi fell."
+    },
+    {
+      "slug": "what-goes-wrong",
+      "name": "What goes wrong",
+      "view": "Whatgoeswrong",
+      "height": 1110,
+      "headline": "Nearly all reply on time. Far fewer make it right.",
+      "lead": "27 of 29 companies answered at least 99% of complaints on time. What the customer gets differs far more: Citibank closed 45% with money or another fix, and several mortgage and loan servicers almost none."
+    },
+    {
+      "slug": "where",
+      "name": "Where",
+      "view": "Where",
+      "height": 960,
+      "headline": "The South speaks up most",
+      "lead": "Georgia files 392 complaints per 100,000 people, then South Carolina and Mississippi. This counts every company, and leaves out credit reporting at first because it is 91% of all complaints."
+    },
+    {
+      "slug": "one-company",
+      "name": "One company",
+      "view": "Onecompany",
+      "height": 1040,
+      "headline": "Now look up yours",
+      "lead": "Choose a company to see its place on each measure, its busiest months, what people complain about and how often they get something back."
+    }
+  ]
+}
