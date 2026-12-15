@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import dashboard from "./dashboard.json";
-import gettingWorse from "./posters/getting-worse.webp";
-import oneCompany from "./posters/one-company.webp";
 import theRadar from "./posters/the-radar.webp";
-import whatGoesWrong from "./posters/what-goes-wrong.webp";
-import where from "./posters/where.webp";
+import whatAndWhere from "./posters/what-and-where.webp";
+import whoFixesIt from "./posters/who-fixes-it.webp";
 import { dashboardLink } from "./routes";
 
 const TABLEAU = "https://public.tableau.com";
@@ -12,10 +10,8 @@ const WORKBOOK = `${TABLEAU}/views/ComplaintRadar_17972048001850`;
 const PROFILE = `${TABLEAU}/app/profile/grishma.gajurel2394`;
 const PICTURES: Record<string, string> = {
   "the-radar": theRadar,
-  "getting-worse": gettingWorse,
-  "what-goes-wrong": whatGoesWrong,
-  where,
-  "one-company": oneCompany,
+  "who-fixes-it": whoFixesIt,
+  "what-and-where": whatAndWhere,
 };
 // The dashboard is drawn 1,200 pixels wide. Smaller screens get the picture and a link.
 const FITS = "(min-width: 76rem)";
@@ -27,19 +23,23 @@ type Page = (typeof dashboard.pages)[number];
 const MENU = 54;
 const END = 88;
 
-export function DashboardPage({ slug }: { slug: string | null }) {
+export function DashboardPage({
+  slug,
+  chosen = null,
+}: {
+  slug: string | null;
+  chosen?: string | null;
+}) {
   const page = dashboard.pages.find((p) => p.slug === slug) ?? dashboard.pages[0]!;
   const fits = useFits();
   const next = dashboard.pages[dashboard.pages.indexOf(page) + 1];
   return (
     <main className="dashboard">
-      <div className="dashboard-top">
-        <h1>The story in five pages</h1>
-        <p>
-          The full picture, built in Tableau: every company month by month, what people report, and
-          where they live. Data from {dashboard.period}.
-        </p>
-      </div>
+      <h1>Follow one bank through the data</h1>
+      <p className="intro">
+        Three linked pages, built in Tableau. Click a bank or a problem, and the charts beside it
+        follow. Data from {dashboard.period}.
+      </p>
       <nav className="chapters-nav" aria-label="Dashboard pages">
         {dashboard.pages.map((p) => (
           <a
@@ -52,7 +52,7 @@ export function DashboardPage({ slug }: { slug: string | null }) {
         ))}
       </nav>
       {fits ? (
-        <LivePage key={page.slug} page={page} />
+        <LivePage key={page.slug} page={page} chosen={chosen} />
       ) : (
         <figure>
           <Picture page={page} />
@@ -64,12 +64,12 @@ export function DashboardPage({ slug }: { slug: string | null }) {
         </figure>
       )}
       <div className="viz-end">
-        <p>
+        <p className="note">
           {page.note} A complaint is one customer's account, not proof of wrongdoing. Sources: CFPB,
           FDIC, HMDA and the Census Bureau.
         </p>
         <a className="action" href={next ? dashboardLink(next.slug) : "#/company"}>
-          {next ? `Next: ${next.name.toLowerCase()}` : "Look up a company"}
+          {next ? `Next: ${next.name.toLowerCase()}` : "Look up a bank"}
         </a>
       </div>
     </main>
@@ -91,9 +91,11 @@ function Picture({ page }: { page: Page }) {
  * Shows a picture of the page at once, and the live Tableau page only after Tableau says it has
  * finished drawing. If Tableau is down or the page is not published, the picture stays.
  */
-function LivePage({ page }: { page: Page }) {
+function LivePage({ page, chosen }: { page: Page; chosen: string | null }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [state, setState] = useState<"loading" | "live" | "missing">("loading");
+  // Tableau reads its "Company" choice from the address. Its names leave out what is in brackets.
+  const bank = chosen ? `&Company=${encodeURIComponent(chosen.replace(/ \(.*\)$/, ""))}` : "";
 
   useEffect(() => {
     let drawing: ReturnType<typeof setTimeout> | undefined;
@@ -125,9 +127,9 @@ function LivePage({ page }: { page: Page }) {
 
   return (
     <>
-      <p className="viz-state" role="status">
+      <p className="viz-state note" role="status">
         {state === "live"
-          ? "Interactive. Point at any mark for its numbers."
+          ? "Click any mark. Point at one for its numbers."
           : state === "loading"
             ? "This is a picture while the interactive page loads."
             : "This is a picture. The interactive page is not available right now."}
@@ -137,7 +139,7 @@ function LivePage({ page }: { page: Page }) {
         <iframe
           ref={frame}
           title={`${page.name}: ${page.headline}`}
-          src={`${WORKBOOK}/${page.view}?:embed=y&:showVizHome=no&:toolbar=n&:tabs=n`}
+          src={`${WORKBOOK}/${page.view}?:embed=y&:showVizHome=no&:toolbar=n&:tabs=n${bank}`}
           // Taller than the page, so Tableau never needs a scroll bar of its own.
           height={page.height + 60}
           tabIndex={state === "live" ? undefined : -1}

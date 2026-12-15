@@ -3,7 +3,7 @@
 # dependencies = ["duckdb>=1.4", "tableauhyperapi>=0.0.27579"]
 # ///
 # ruff: noqa: E501 (the workbook is XML, and breaking its lines makes it harder to read)
-"""Build the five-page Tableau dashboard: its data files and the workbook itself.
+"""Build the three-page Tableau dashboard: its data files and the workbook itself.
 
 Reads data/tableau/mart_*.parquet (copied from the S3 bucket) and writes
 data/tableau/Complaint Radar.twbx, plus the headlines the website shows beside
@@ -35,10 +35,8 @@ INK, MUTED, PAPER, SHEET = "#101b3b", "#56617d", "#f3f5fa", "#ffffff"
 NAVY, RING, GOLD = "#101b3b", "#3a4a78", "#f2b632"
 BLUE, CORAL, SLATE, PALE = "#2f6bd8", "#e0484f", "#7c88a6", "#b9c3d9"
 RAMP = ["#eef2fb", "#bccdf2", "#7c9fe7", "#2f6bd8", "#13244f"]
-COOL_TO_WARM = ["#2f6bd8", "#a6bff0", "#f1f3f8", "#f3a8ab", "#d1343c"]
 
 ALL = "all_per_billion_deposits"
-BY_COUNT, FOR_SIZE = "By complaint count", "For its size"
 MERGED = " (with Mr. Cooper)"
 NO_CREDIT = "All except credit reporting"
 WIDTH = 1200
@@ -91,149 +89,88 @@ def prepare(con: duckdb.DuckDBPyConnection) -> dict[str, str]:
     )
     con.execute(f"""
         CREATE TABLE ranked AS
-        SELECT company, complaints, prior_complaints, complaint_rate AS rate,
-               prior_complaint_rate AS prior_rate, rate_change_pct / 100 AS change,
-               size_units, rank_highest_rate AS size_rank,
-               row_number() OVER (ORDER BY complaints DESC, company) AS count_rank,
-               count(*) OVER () AS companies, period_start, period_end
-        FROM {mart("company_rankings")}
-        WHERE measure = '{ALL}' AND rank_highest_rate IS NOT NULL
+        SELECT r.company, r.complaints, r.complaint_rate AS rate, r.rate_change_pct / 100 AS change,
+               a.relief_pct / 100 AS fixed, r.rank_highest_rate AS size_rank,
+               row_number() OVER (ORDER BY r.complaints DESC, r.company) AS count_rank,
+               count(*) OVER () AS companies, r.period_start, r.period_end
+        FROM {mart("company_rankings")} AS r JOIN {mart("company_responses")} AS a USING (company)
+        WHERE r.measure = '{ALL}' AND r.rank_highest_rate IS NOT NULL
     """)
     missing = con.execute(
         "SELECT company FROM ranked ANTI JOIN bearings USING (company)"
     ).fetchall()
     if missing:
         raise SystemExit(f"Add these companies to {BEARINGS.name}: {missing}")
+    con.execute(
+        "CREATE TABLE middle AS SELECT median(change) AS change, median(fixed) AS fixed FROM ranked"
+    )
 
-    # Distance from the center grows with the square root of the rank, so blips spread evenly.
-    con.execute(f"""
+    # Distance from the center grows with the square root of the rank, so dots spread evenly.
+    # Rings share the table with the dots; 99 keeps each out of the other's axis.
+    con.execute("""
         CREATE TABLE "Radar" AS
-        WITH views AS (
-            SELECT *, '{BY_COUNT}' AS view, count_rank AS place FROM ranked
-            UNION ALL SELECT *, '{FOR_SIZE}', size_rank FROM ranked
-        )
-        SELECT company AS "Company", view AS "View", 0 AS "Path", place AS "Place",
-               sqrt((place - 0.5) / companies) * cos(radians(degrees)) AS "X",
-               sqrt((place - 0.5) / companies) * sin(radians(degrees)) AS "Y",
-               99.0 AS "Ring Y", complaints AS "Complaints", rate AS "Rate",
+        SELECT company AS "Company", 0 AS "Path",
+               sqrt((size_rank - 0.5) / companies) * cos(radians(degrees)) AS "X",
+               sqrt((size_rank - 0.5) / companies) * sin(radians(degrees)) AS "Y",
+               99.0 AS "Line Y", complaints AS "Complaints", rate AS "Rate",
                count_rank AS "Place by count", size_rank AS "Place for size",
-               CASE WHEN place <= 5 THEN 'Top 5' WHEN place <= 10 THEN '6 to 10' ELSE 'Others' END
-                   AS "Band"
-        FROM views JOIN bearings USING (company)
+               CASE WHEN size_rank <= 5 THEN 'Top 5' WHEN size_rank <= 10 THEN '6 to 10'
+                    ELSE 'Others' END AS "Band"
+        FROM ranked JOIN bearings USING (company)
         UNION ALL
-        SELECT 'Ring ' || ring, view, step, NULL, sqrt(ring / companies) * cos(radians(step * 3)),
-               99.0, sqrt(ring / companies) * sin(radians(step * 3)), 1, NULL, NULL, NULL, 'Ring'
+        SELECT 'Ring ' || ring, step, sqrt(ring / companies) * cos(radians(step * 3)), 99.0,
+               sqrt(ring / companies) * sin(radians(step * 3)), 1, NULL, NULL, NULL, 'Line'
         FROM (SELECT DISTINCT companies FROM ranked), (VALUES (5), (10), (15), (23)) AS r(ring),
-             (VALUES ('{BY_COUNT}'), ('{FOR_SIZE}')) AS v(view), range(0, 121) AS s(step)
+             range(0, 121) AS s(step)
     """)
     con.execute("""
-        CREATE TABLE "Places" AS
-        SELECT company AS "Company", x::DOUBLE AS "Across", -place::DOUBLE AS "Height",
-               CAST(place AS VARCHAR) || '  ' || company AS "Label",
-               CASE WHEN count_rank - size_rank >= 5 THEN 'Worse than its count suggests'
-                    WHEN size_rank - count_rank >= 5 THEN 'Better than its count suggests'
-                    ELSE 'About the same' END AS "Move",
-               complaints AS "Complaints", rate AS "Rate"
-        FROM (SELECT *, unnest([0, 0.06]) AS x, count_rank AS place FROM ranked
-              UNION ALL SELECT *, unnest([0.94, 1]), size_rank FROM ranked)
-    """)
-    con.execute("""
-        CREATE TABLE "Sizes" AS
-        SELECT company AS "Company", complaints AS "Complaints", size_units AS "Deposits",
-               rate AS "Rate",
-               CASE WHEN count_rank - size_rank >= 5 THEN 'Worse than its count suggests'
-                    WHEN size_rank - count_rank >= 5 THEN 'Better than its count suggests'
-                    ELSE 'About the same' END AS "Move"
-        FROM ranked
+        CREATE TABLE "Field" AS
+        SELECT company AS "Company", 0 AS "Path", r.change AS "X", r.fixed AS "Y", 99.0 AS "Line Y",
+               complaints AS "Complaints",
+               CASE WHEN r.change > m.change AND r.fixed < m.fixed THEN 'Worse on both'
+                    ELSE 'Others' END AS "Band"
+        FROM ranked AS r, middle AS m
+        UNION ALL SELECT 'Middle change', step, change, 99.0, step, 1, 'Line'
+                  FROM middle, (VALUES (0.0), (0.5)) AS s(step)
+        UNION ALL SELECT 'Middle fixes', (step + 1)::INT, step, 99.0, fixed, 1, 'Line'
+                  FROM middle, (VALUES (-0.2), (0.9)) AS s(step)
     """)
     con.execute(f"""
-        CREATE TABLE "Trend" AS
-        SELECT month_received AS "Month", sum(complaints)::BIGINT AS "Complaints"
-        FROM {mart("company_jumps")}
-        WHERE month_received BETWEEN DATE '2022-01-01' AND (SELECT any_value(period_end) FROM ranked)
-        GROUP BY ALL
-    """)
-    con.execute(f"""
-        CREATE TABLE "Kinds" AS
-        SELECT {SHORT} AS "Product", n::BIGINT AS "Complaints",
-               prior::BIGINT AS "Complaints year before", n / prior - 1 AS "Change",
-               CASE WHEN n > prior THEN 'Grew' ELSE 'Fell' END AS "Direction"
-        FROM (
-            SELECT product_category,
-                   sum(complaints) FILTER (month_received >= period_start) AS n,
-                   sum(complaints) FILTER (month_received < period_start) AS prior
-            FROM {mart("company_monthly")}, (SELECT DISTINCT period_start, period_end FROM ranked)
-            WHERE month_received BETWEEN period_start - INTERVAL 12 MONTH AND period_end
-            GROUP BY ALL
-        )
-        WHERE prior >= 500
-    """)
-    con.execute(f"""
-        CREATE TABLE "Fixes" AS
-        WITH yearly AS (
-            SELECT company, year(month_received) AS year, sum(closed_with_relief) AS fixed,
-                   sum(closed_complaints) AS closed
-            FROM {mart("company_monthly")}
-            WHERE month_received BETWEEN DATE '2018-01-01' AND (SELECT any_value(period_end) FROM ranked)
-            GROUP BY ALL
-        ), listed AS (
-            SELECT * FROM yearly
-            UNION ALL SELECT 'All companies', year, sum(fixed), sum(closed) FROM yearly GROUP BY ALL
-        )
-        SELECT company AS "Company", make_date(year, 1, 1) AS "Year", fixed / closed AS "Fixed"
-        FROM listed WHERE closed >= 50
-    """)
-    con.execute("""
-        CREATE TABLE "Change" AS
-        SELECT company AS "Company", period AS "Period", value AS "Rate", value AS "Rate line",
-               change AS "Change", printf('%+.0f%%', change * 100) AS "Change text",
-               CASE WHEN period = 'Year before' THEN 'Year before'
-                    WHEN change > 0 THEN 'Now, higher' ELSE 'Now, lower' END AS "State"
-        FROM (SELECT *, 'Year before' AS period, prior_rate AS value FROM ranked
-              UNION ALL SELECT *, 'Now', rate FROM ranked)
+        CREATE TABLE "Chosen" AS
+        SELECT a.company AS "Company",
+               CASE WHEN r.company IS NULL THEN 'Not ranked for its size'
+                    ELSE format('#{{}} of {{}} for its size, #{{}} by count', size_rank, companies, count_rank)
+               END AS "Place",
+               CASE WHEN r.company IS NULL THEN 'It holds no deposits that fit its complaints.'
+                    ELSE format('{{:.1f}} complaints per $1 billion in deposits, {{}} {{:.0f}}% in a year.',
+                                rate, CASE WHEN r.change >= 0 THEN 'up' ELSE 'down' END, round(abs(r.change) * 100))
+               END AS "Rate",
+               format('{{:.0f}}% ended with money or another fix. The middle bank: {{:.0f}}%.',
+                      round(a.relief_pct), round(m.fixed * 100)) AS "Fixes"
+        FROM {mart("company_responses")} AS a LEFT JOIN ranked AS r USING (company), middle AS m
     """)
     con.execute(f"""
         CREATE TABLE "Months" AS
         SELECT company AS "Company", month_received AS "Month", complaints AS "Complaints",
                expected_complaints AS "Expected",
-               complaints / avg(complaints) OVER (PARTITION BY company) AS "Against its average",
-               CASE WHEN is_jump THEN 'Unusual jump' ELSE 'Usual' END AS "Kind",
-               CASE WHEN is_jump THEN '●' ELSE '' END AS "Jump mark",
-               sum(complaints) OVER (PARTITION BY company) AS "Company total"
+               CASE WHEN is_jump THEN 'Unusual jump' ELSE 'Usual' END AS "Kind"
         FROM {mart("company_jumps")}
         WHERE month_received BETWEEN DATE '2022-01-01' AND (SELECT any_value(period_end) FROM ranked)
     """)
     con.execute(f"""
-        CREATE TABLE "Products" AS
+        CREATE TABLE "Problems" AS
         WITH latest AS (
-            SELECT company, sum(complaints) AS n,
-                   CASE WHEN product_category IN ('Prepaid card', 'Debt or credit management',
-                        'Payday, title or personal loan') THEN 'Other'
-                        WHEN product_category = 'Money transfer or virtual currency' THEN 'Money transfer'
-                        WHEN product_category = 'Checking or savings account' THEN 'Checking, savings'
-                        WHEN product_category = 'Vehicle loan or lease' THEN 'Vehicle loan'
-                        ELSE product_category END AS product
+            SELECT company, {SHORT} AS product, sum(complaints) AS n,
+                   sum(closed_with_relief) / nullif(sum(closed_complaints), 0) AS fixed
             FROM {mart("company_monthly")}, (SELECT DISTINCT period_start, period_end FROM ranked)
             WHERE month_received BETWEEN period_start AND period_end
             GROUP BY ALL
-        ), grid AS (
-            SELECT company, product FROM (SELECT DISTINCT company FROM latest),
-                                         (SELECT DISTINCT product FROM latest)
         )
-        SELECT company AS "Company", product AS "Product", coalesce(n, 0)::BIGINT AS "Complaints",
-               coalesce(n, 0) / sum(n) OVER (PARTITION BY company) AS "Share",
-               (sum(n) OVER (PARTITION BY company))::BIGINT AS "Company total",
-               CASE WHEN product = 'Other' THEN 0
-                    ELSE (sum(n) OVER (PARTITION BY product))::BIGINT END AS "Product total"
-        FROM grid LEFT JOIN latest USING (company, product)
-    """)
-    con.execute(f"""
-        CREATE TABLE "Answers" AS
-        SELECT company AS "Company", complaints AS "Complaints", relief_pct / 100 AS "Relief",
-               on_time_pct / 100 AS "On time",
-               CASE WHEN relief_pct >= 30 THEN 'High' WHEN relief_pct < 5 THEN 'Low'
-                    ELSE 'Middle' END AS "Level"
-        FROM {mart("company_responses")}
+        SELECT company AS "Company", product AS "Product", n::BIGINT AS "Complaints", fixed AS "Fixed",
+               format('{{:,}}, {{:.0f}}% fixed', n::BIGINT, round(fixed * 100)) AS "Label",
+               CASE WHEN fixed < 0.1 THEN 'Rarely fixed' ELSE 'Others' END AS "Band",
+               row_number() OVER (PARTITION BY company ORDER BY n DESC) AS "Place"
+        FROM latest WHERE n >= 20
     """)
     con.execute(f"""
         CREATE TABLE "States" AS
@@ -242,55 +179,43 @@ def prepare(con: duckdb.DuckDBPyConnection) -> dict[str, str]:
                    prior_complaints AS prior
             FROM {mart("state_rates")}
         ), choices AS (
-            SELECT * FROM source
+            SELECT * FROM source WHERE product <> 'Credit reporting'
             UNION ALL SELECT state_name, state_code, any_value(population), '{NO_CREDIT}', sum(n),
                              sum(prior)
                       FROM source WHERE product <> 'Credit reporting' GROUP BY ALL
-            UNION ALL SELECT state_name, state_code, any_value(population), 'All products', sum(n),
-                             sum(prior)
-                      FROM source GROUP BY ALL
-        ), placed AS (
-            SELECT *, row_number() OVER (PARTITION BY product ORDER BY n / population DESC) AS place,
-                   CASE WHEN prior >= 100 THEN n / prior - 1 END AS change
-            FROM choices
         )
         SELECT state_name AS "State", state_code AS "Code", product AS "Product",
-               n::BIGINT AS "Complaints", prior::BIGINT AS "Complaints year before",
-               n / population * 100000 AS "Per 100,000", change AS "Change",
-               col::DOUBLE AS "Column", -row_number::DOUBLE AS "Row", place AS "Place",
-               CASE WHEN change IS NULL THEN 99 ELSE
-                    row_number() OVER (PARTITION BY product ORDER BY change DESC NULLS LAST) END
-                   AS "Growth place",
-               CASE WHEN place <= 5 THEN 'Top 5' ELSE 'Others' END AS "Band",
-               CASE WHEN change > 0 THEN 'Grew' ELSE 'Fell' END AS "Direction"
-        FROM placed JOIN tiles ON code = state_code
+               n::BIGINT AS "Complaints", n / population * 100000 AS "Per 100,000",
+               n / nullif(prior, 0) - 1 AS "Change", col::DOUBLE AS "Column",
+               -row_number::DOUBLE AS "Row",
+               row_number() OVER (PARTITION BY product ORDER BY n / population DESC) AS "Place"
+        FROM choices JOIN tiles ON code = state_code
     """)
     con.execute(f"""
         CREATE TABLE "Nation" AS
-        SELECT {SHORT} AS "Product", sum(complaints)::BIGINT AS "Complaints",
-               sum(complaints) / sum(population) * 100000 AS "Per 100,000",
-               sum(complaints) / sum(prior_complaints) - 1 AS "Change"
-        FROM {mart("state_rates")} WHERE product_category <> 'Credit reporting'
-        GROUP BY ALL
-    """)
-    con.execute(f"""
-        CREATE TABLE "Records" AS
-        SELECT company AS "Company",
-               CASE measure WHEN '{ALL}' THEN 'All complaints'
-                    WHEN 'checking_per_billion_deposits' THEN 'Checking, savings'
-                    ELSE 'Mortgages' END AS "Measure",
-               coalesce('#' || rank_highest_rate || ' of ' ||
-                        count(rank_highest_rate) OVER (PARTITION BY measure), 'Not ranked')
-                   AS "Place",
-               CASE WHEN rank_highest_rate IS NULL THEN not_ranked_reason
-                    ELSE printf('%.1f %s, %s%.0f%% in a year', complaint_rate,
-                         CASE WHEN measure LIKE 'mortgage%' THEN 'per 1,000 loans made'
-                              ELSE 'per $1B in deposits' END,
-                         CASE WHEN rate_change_pct >= 0 THEN 'up ' ELSE 'down ' END,
-                         abs(rate_change_pct)) END AS "Detail",
-               CASE measure WHEN '{ALL}' THEN 1 WHEN 'checking_per_billion_deposits' THEN 2
-                    ELSE 3 END AS "Order"
-        FROM {mart("company_rankings")}
+        WITH fixes AS (
+            SELECT product_category, sum(closed_with_relief) / sum(closed_complaints) AS fixed
+            FROM {mart("company_monthly")}, (SELECT DISTINCT period_start, period_end FROM ranked)
+            WHERE month_received BETWEEN period_start AND period_end GROUP BY ALL
+        ), source AS (
+            SELECT product_category, complaints, prior_complaints FROM {mart("state_rates")}
+            WHERE product_category <> 'Credit reporting'
+        ), people AS (
+            SELECT sum(population) AS n
+            FROM (SELECT DISTINCT state_name, population FROM {mart("state_rates")})
+        ), listed AS (
+            SELECT product_category AS product, sum(complaints) AS n, sum(prior_complaints) AS prior
+            FROM source GROUP BY ALL
+            UNION ALL SELECT '{NO_CREDIT}', sum(complaints), sum(prior_complaints) FROM source
+        )
+        SELECT product AS "Product", listed.n::BIGINT AS "Complaints",
+               listed.n / people.n * 100000 AS "Per 100,000", listed.n / prior - 1 AS "Change",
+               fixed AS "Fixed",
+               format('{{:.0f}}, {{}}', listed.n / people.n * 100000,
+                      CASE WHEN abs(listed.n / prior - 1) < 0.005 THEN 'no change'
+                           ELSE format('{{}} {{:.0f}}%', CASE WHEN listed.n >= prior THEN 'up' ELSE 'down' END,
+                                       round(abs(listed.n / prior - 1) * 100)) END) AS "Label"
+        FROM listed LEFT JOIN fixes ON product = product_category, people
     """)
     return figures(con)
 
@@ -307,70 +232,46 @@ def figures(con: duckdb.DuckDBPyConnection) -> dict[str, str]:
     drop = one(
         "SELECT company, count_rank, size_rank FROM ranked ORDER BY size_rank - count_rank DESC"
     )
-    top = one("SELECT company, count_rank, rate FROM ranked WHERE size_rank = 1")
-    fastest = one("SELECT company, change, prior_rate, rate FROM ranked ORDER BY change DESC")
-    falling = [r[0] for r in con.execute("SELECT company FROM ranked WHERE change <= 0").fetchall()]
-    relief = one('SELECT "Company", "Relief" FROM "Answers" ORDER BY "Relief" DESC')
-    late = one('SELECT "Company", "On time" FROM "Answers" ORDER BY "On time"')
-    prompt, answering = one('SELECT count(*) FILTER ("On time" >= 0.99), count(*) FROM "Answers"')
-    state = con.execute(
+    top = one("SELECT company, count_rank FROM ranked WHERE size_rank = 1")
+    worry = [
+        r[0]
+        for r in con.execute(
+            """SELECT "Company" FROM "Field" WHERE "Band" = 'Worse on both'
+               ORDER BY "Complaints" DESC"""
+        ).fetchall()
+    ]
+    fixes = dict(con.execute('SELECT "Product", "Fixed" FROM "Nation"').fetchall())
+    states = con.execute(
         f"""SELECT "State", "Per 100,000" FROM "States" WHERE "Product" = '{NO_CREDIT}'
             ORDER BY "Place" LIMIT 3"""
     ).fetchall()
-    credit = one(
-        """SELECT sum("Complaints") FILTER ("Product" = 'Credit reporting')
-                  / sum("Complaints") FILTER ("Product" = 'All products') FROM "States" """
-    )
-    total, median = one("SELECT sum(complaints), median(rate) FROM ranked")
-    explained = one("SELECT corr(ln(complaints), ln(size_units)) ^ 2 FROM ranked")
-    fixed, fix_median = one(
-        f"""SELECT sum(relief_pct * closed_complaints) / sum(closed_complaints) / 100,
-                   median(relief_pct) / 100 FROM {mart("company_responses")}"""
-    )
-    first, last = one(
-        """SELECT avg("Complaints") FILTER ("Month" < DATE '2022-04-01'),
-                  avg("Complaints") FILTER ("Month" > (SELECT max("Month") FROM "Trend")
-                                            - INTERVAL 3 MONTH) FROM "Trend" """
-    )
-    spike, spiking = one(
-        """SELECT "Month", count(*) FILTER ("Kind" = 'Unusual jump') FROM "Months"
-           GROUP BY "Month" ORDER BY sum("Complaints") DESC"""
-    )
-    then, now = one(
-        """SELECT max("Fixed") FILTER (year("Year") = 2018), max("Fixed") FILTER (year("Year") = 2026)
-           FROM "Fixes" WHERE "Company" = 'All companies' """
-    )
-    kind = one('SELECT "Product" FROM "Kinds" ORDER BY "Change" DESC')
-    credit_rate = one(
-        f"""SELECT sum(complaints) / sum(population) * 100000 FROM {mart("state_rates")}
-            WHERE product_category = 'Credit reporting' """
+    lowest = one(
+        f"""SELECT "State", "Per 100,000" FROM "States"
+            WHERE "Product" = '{NO_CREDIT}' AND "State" <> 'Puerto Rico' ORDER BY "Place" DESC"""
     )
     return {
-        "total": f"{total:,.0f}",
-        "median": f"{median:.1f}",
-        "explained": f"{explained[0]:.0%}",
-        "fixed": f"{fixed:.0%}",
-        "fix_median": f"{fix_median:.0%}",
-        "spike": f"{spike:%B %Y}",
-        "spiking": str(spiking),
-        "times": f"{last / first:.1f}",
-        "fixed_then": f"{then:.0%}",
-        "fixed_now": f"{now:.0%}",
-        "kind": kind[0],
-        "credit_rate": f"{credit_rate[0]:,.0f}",
+        "state_low": lowest[0],
+        "state_low_rate": f"{lowest[1]:,.0f}",
+        "ratio": f"{states[0][1] / lowest[1]:.0f}",
         "period": f"{start:%B %Y} to {end:%B %Y}",
         "companies": str(companies),
-        "drop": drop[0], "drop_count": ordinal(drop[1]), "drop_size": ordinal(drop[2]),
-        "top": top[0], "top_count": ordinal(top[1]), "top_rate": f"{top[2]:,.0f}",
-        "rising": str(companies - len(falling)), "falling": " and ".join(falling),
-        "fastest": fastest[0], "fastest_change": f"{fastest[1]:.0%}",
-        "fastest_before": f"{fastest[2]:.1f}", "fastest_now": f"{fastest[3]:.1f}",
-        "relief": relief[0], "relief_share": f"{relief[1]:.0%}",
-        "late": late[0], "late_share": f"{late[1]:.0%}",
-        "prompt": str(prompt), "answering": str(answering),
-        "state": state[0][0], "state_rate": f"{state[0][1]:,.0f}",
-        "state_next": f"{state[1][0]} and {state[2][0]}", "credit": f"{credit[0]:.0%}",
-    }  # fmt: skip
+        "drop": drop[0],
+        "drop_count": ordinal(drop[1]),
+        "drop_size": ordinal(drop[2]),
+        "top": top[0],
+        "top_count": ordinal(top[1]),
+        "worry_count": NUMBERS[len(worry)],
+        "worry": ", ".join(worry[:-1]) + " and " + worry[-1],
+        "worst": worry[0],
+        "card_fixed": f"{fixes['Credit card']:.0%}",
+        "mortgage_fixed": f"{fixes['Mortgage']:.0%}",
+        "state": states[0][0],
+        "state_rate": f"{states[0][1]:,.0f}",
+        "state_next": f"{states[1][0]} and {states[2][0]}",
+    }
+
+
+NUMBERS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"]
 
 
 def for_website(con: duckdb.DuckDBPyConnection) -> dict[str, list[dict]]:
@@ -403,47 +304,30 @@ def ordinal(n: int) -> str:
 
 # ---------------------------------------------------------------- workbook pieces
 
-MOVES = {
-    "Worse than its count suggests": CORAL,
-    "Better than its count suggests": BLUE,
-    "About the same": PALE,
-}
+DOTS = {"Chosen": GOLD, "Line": RING}
 COLORS = {
-    "Radar": {
-        "Band": {"Top 5": "#f0636a", "6 to 10": "#6d9bf2", "Others": "#8793b5", "Ring": RING}
-    },
-    "Places": {"Move": MOVES},
-    "Sizes": {"Move": MOVES},
-    "Change": {"State": {"Now, higher": CORAL, "Now, lower": BLUE, "Year before": PALE}},
+    "Radar": {"Look": {"Top 5": "#ee656c", "6 to 10": "#6d9bf2", "Others": "#7483aa", **DOTS}},
+    "Field": {"Look": {"Worse on both": CORAL, "Others": PALE, **DOTS}},
     "Months": {"Kind": {"Unusual jump": CORAL, "Usual": PALE}},
-    "Answers": {"Level": {"High": BLUE, "Middle": PALE, "Low": CORAL}},
-    "Kinds": {"Direction": {"Grew": CORAL, "Fell": BLUE}},
-    "States": {
-        "Band": {"Top 5": CORAL, "Others": BLUE},
-        "Direction": {"Grew": CORAL, "Fell": BLUE},
-    },
+    "Problems": {"Band": {"Rarely fixed": CORAL, "Others": BLUE}},
+    "Nation": {"Look": {"Chosen": GOLD, "Others": BLUE}},
 }
-TABLES = (
-    "Radar",
-    "Places",
-    "Sizes",
-    "Change",
-    "Trend",
-    "Months",
-    "Kinds",
-    "Fixes",
-    "Products",
-    "Answers",
-    "States",
-    "Nation",
-    "Records",
-)
+# Columns Tableau works out itself, because they depend on what the reader clicked.
+CLICKED = {
+    "Radar": {"Look": "IF [Company] = [Parameters].[Company] THEN 'Chosen' ELSE [Band] END"},
+    "Field": {
+        "Look": "IF [Company] = [Parameters].[Company] THEN 'Chosen' ELSE [Band] END",
+        "Name": "IF [Company] = [Parameters].[Company] OR [Band] = 'Worse on both' "
+        "THEN [Company] ELSE '' END",
+    },
+    "Nation": {"Look": "IF [Product] = [Parameters].[Product] THEN 'Chosen' ELSE 'Others' END"},
+}
+TABLES = ("Radar", "Field", "Chosen", "Months", "Problems", "States", "Nation")
 FORMATS = {
-    "Complaints": "n#,##0", "Expected": "n#,##0", "Rate": "n#,##0.0", "Change": "p+0%;-0%",
-    "Share": "p0%", "Relief": "p0%", "On time": "p0.0%", "Per 100,000": "n#,##0",
-    "Against its average": "n0.0",
-    "Fixed": "p0%",
-    "Deposits": "n#,##0",
+    "Complaints": "n#,##0", "Expected": "n#,##0", "Rate": "n#,##0.0", "Per 100,000": "n#,##0",
+    "Change": "p+0%;-0%", "Fixed": "p0%",
+    # The two axes of "Who fixes it". The radar never shows its own as numbers.
+    "X": "p+0%;-0%", "Y": "p0%",
 }  # fmt: skip
 SQL_TYPES = {"VARCHAR": ("string", "129"), "DOUBLE": ("real", "5"), "DATE": ("date", "7")}
 
@@ -458,6 +342,7 @@ class Table:
     name: str
     columns: dict[str, str]  # column name -> Tableau type
     colors: dict[str, dict[str, str]] = field(default_factory=dict)  # column -> value -> color
+    clicked: dict[str, str] = field(default_factory=dict)  # column -> formula
 
     @property
     def source(self) -> str:
@@ -489,6 +374,13 @@ class Table:
         )
         fmt = f' default-format="{FORMATS[column]}"' if column in FORMATS and number else ""
         return f'<column datatype="{kind}"{fmt} name="[{column}]" {shape} />'
+
+    def clicked_xml(self) -> str:
+        return "".join(
+            f'<column caption="{name}" datatype="string" name="[{name}]" role="dimension" '
+            f'type="nominal"><calculation class="tableau" formula={quoteattr(formula)} /></column>'
+            for name, formula in self.clicked.items()
+        )
 
     def instance_xml(self, ref: str) -> str:
         inner = ref.split("].[")[1].rstrip("]")
@@ -523,6 +415,34 @@ class Choice:
             f'<column caption="{self.caption}" datatype="string" name="[{self.id}]" '
             f'param-domain-type="list" role="measure" type="nominal" value={value}>'
             f'<calculation class="tableau" formula={value} />{members}</column>'
+        )
+
+
+def choices(bank: str, names: list[str], products: list[str]) -> list[Choice]:
+    return [
+        Choice("Company", "Company", bank, names),
+        Choice("Product", "Product", NO_CREDIT, [NO_CREDIT, *products]),
+    ]
+
+
+@dataclass
+class Link:
+    """A click in one chart that sets a choice, which the other charts then follow."""
+
+    page: str
+    sheet: str
+    source: str
+    choice: Choice
+
+    def xml(self, index: int) -> str:
+        return (
+            f'<edit-parameter-action caption={quoteattr(f"Choose on {self.page}")} name="[Action{index}]">'
+            '<activation type="on-select" />'
+            f'<source dashboard={quoteattr(self.page)} type="sheet" worksheet={quoteattr(self.sheet)} />'
+            "<params>"
+            f'<param name="source-field" value={quoteattr(self.source)} />'
+            f'<param name="target-parameter" value="[Parameters].[{self.choice.id}]" />'
+            "</params></edit-parameter-action>"
         )
 
 
@@ -662,6 +582,7 @@ class Sheet:
     sorts: list[tuple[str, str, str]] = field(default_factory=list)
     name_width: int = 0  # pixels kept for the names on the left
     background: str = SHEET
+    listens: bool = False  # uses a column that depends on a choice
     extra_style: str = ""
     header_font: int = 10
 
@@ -726,11 +647,20 @@ class Sheet:
             else ""
         )
         parameters = depends = ""
-        if self.choice:
+        if self.choice or self.listens:
             parameters = '<datasource name="Parameters" />'
+            used = (
+                [self.choice[1]]
+                if self.choice
+                else [
+                    c
+                    for c in choices("", [], [])
+                    if any(f"[{c.id}]" in x for x in t.clicked.values())
+                ]
+            )
             depends = (
                 '<datasource-dependencies datasource="Parameters">'
-                f"{self.choice[1].xml(with_members=False)}</datasource-dependencies>"
+                f"{''.join(c.xml(with_members=False) for c in used)}</datasource-dependencies>"
             )
         sorts = "".join(
             f'<computed-sort column="{c}" direction="{d}" using="{by}" />'
@@ -752,7 +682,7 @@ class Sheet:
             f"<worksheet name={quoteattr(self.name)}>{title}<table><view><datasources>"
             f'<datasource caption="{t.name}" name="{t.source}" />{parameters}</datasources>{depends}'
             f'<datasource-dependencies datasource="{t.source}">'
-            f"{''.join(t.column_xml(c) for c in t.columns)}{calcs}"
+            f"{''.join(t.column_xml(c) for c in t.columns)}{t.clicked_xml()}{calcs}"
             f"{''.join(t.instance_xml(r) for r in unique)}</datasource-dependencies>"
             f"{filters}{sorts}{f'<slices>{slices}</slices>' if slices else ''}"
             '<aggregation value="true" /></view><style>'
@@ -873,16 +803,15 @@ class Page:
 
 # ---------------------------------------------------------------- the story
 
-TABS = ["The radar", "Getting worse", "What goes wrong", "Where", "One company"]
-BAND = 190  # height of the dark band on top
-HALF = 564
+TABS = ["The radar", "Who fixes it", "What and where"]
+BAND = 150  # height of the dark band on top
 
 
 def start_page(name: str, height: int, headline: str, lead: str) -> Page:
     """The same top on every page: name, page buttons, then the point the page makes."""
     page = Page(name, name, height, headline=headline, lead=lead)
     page.add(0, 0, WIDTH, BAND, "empty", background=NAVY)
-    brand = run("Complaint Radar", 14, "#ffffff", "Tableau Semibold")
+    brand = run("Complaint Radar", 13, "#ffffff", "Tableau Semibold")
     page.words(28, 10, 220, 36, brand, background=NAVY)
     x = 1172
     for target in reversed(TABS):
@@ -890,8 +819,8 @@ def start_page(name: str, height: int, headline: str, lead: str) -> Page:
         x -= wide
         page.button(x, 12, wide, 32, target, target, target == name)
         x -= 6
-    page.words(28, 68, 1120, 54, run(headline, 26, "#ffffff", "Tableau Bold"), background=NAVY)
-    page.words(28, 122, 1000, 52, run(lead, 12, "#c3cce3"), background=NAVY)
+    page.words(28, 58, 1140, 46, run(headline, 22, "#ffffff", "Tableau Semibold"), background=NAVY)
+    page.words(28, 102, 1140, 34, run(lead, 11, "#c9d1e6"), background=NAVY)
     return page
 
 
@@ -899,429 +828,121 @@ def end_page(page: Page, note: str, following: str, label: str, period: str) -> 
     page.note = note
     y = page.height - 88
     sources = (
-        f" Sources: CFPB, FDIC, HMDA and Census Bureau, {period}. A complaint is one customer's "
-        "account, not proof of wrongdoing."
+        f" Sources: CFPB, FDIC and Census Bureau, {period}. A complaint is one customer's account, "
+        "not proof of wrongdoing."
     )
     page.words(28, y, 840, 68, run(note + sources, 9, MUTED))
     page.button(932, y + 10, 240, 42, label, following, False, filled=True)
 
 
-def card(page, box, title, how, chart="", legend=(), head=64, beside=0) -> None:
-    """One chart with its point on top and a line that explains how to read it."""
+def card(page, box, title, how, chart, head=58, gap=0) -> None:
+    """One chart with a title and a line that says how to use it."""
     x, y, w, h = box
     page.panel(x, y, w, h)
-    words = [run(title, 13, font="Tableau Semibold"), BREAK]
-    for i, (word, color) in enumerate(legend):
-        words.append(run((GAP if i else "") + word, 10, color, "Tableau Semibold"))
-    if legend:
-        words.append(BREAK)
-        head += 18
-    words.append(run(how, 10, MUTED))
-    page.words(x + 14, y + 8, w - 28 - beside, head, *words, background=SHEET)
-    if chart:
-        page.chart(chart, x + 14, y + head + 12, w - 28, h - head - 24)
+    words = [run(title, 13, font="Tableau Semibold"), BREAK, run(how, 10, MUTED)]
+    page.words(x + 16, y + 10, w - 32, head, *words, background=SHEET)
+    # The gap leaves room for a control between the words and the chart.
+    page.chart(chart, x + 16, y + head + gap + 14, w - 32, h - head - gap - 28)
 
 
-def figure(page, x, y, w, value, meaning) -> None:
-    page.panel(x, y, w, 92)
-    page.words(
-        x + 14,
-        y + 6,
-        w - 24,
-        80,
-        run(value, 21, font="Tableau Bold"),
-        BREAK,
-        run(meaning, 10, MUTED),
-        background=SHEET,
-    )
-
-
-def bars(name, table, category, value, width, color="", by="", **more) -> Sheet:
-    """Plain horizontal bars with the number at the end, longest first."""
-    style = {"mark-labels-show": "true", "mark-labels-cull": "false", "size": "1.15"}
-    if not color:
-        style["mark-color"] = BLUE
-    more.setdefault("axes", axis(table.num(value), "cols"))
-    label = more.pop("label", table.num(value))
-    tips = more.pop("tips", ())
+def dots(name, table, color, label, limits, sizes, background, ink, tip, crowded=False) -> Sheet:
+    """Dots on two axes, with thin guide lines drawn behind them."""
+    (x_low, x_high), (y_low, y_high) = limits
+    # Where dots crowd together, a name is left out rather than drawn over another.
+    shown = {"mark-labels-show": "true", "mark-labels-cull": "true" if crowded else "false"}
     return Sheet(
         name=name,
         table=table,
-        rows=table.dim(category),
-        cols=table.num(value),
+        rows=f"({table.num('Line Y')} + {table.num('Y')})",
+        cols=table.num("X"),
         panes=[
-            Pane(
-                "Bar",
-                color=table.dim(color) if color else "",
-                label=label,
-                tips=tips,
-                style=style,
-                label_font={"font-size": "10"},
-            )
-        ],
-        sorts=[(table.dim(category), table.num(by or value), "DESC")],
-        name_width=width,
-        **more,
-    )
-
-
-def line(name, table, x, y, color="", **more) -> Sheet:
-    """A line over time with a value on each end."""
-    style = {
-        "size": "1.6",
-        "mark-labels-show": "true",
-        "mark-labels-mode": "line-ends",
-        "mark-labels-line-first": "true",
-        "mark-labels-line-last": "true",
-    }
-    if not color:
-        style["mark-color"] = BLUE
-    return Sheet(
-        name=name,
-        table=table,
-        rows=table.num(y),
-        cols=table.step(x),
-        panes=[
+            Pane("Line", detail=(table.dim("Company"),)),
             Pane(
                 "Line",
-                color=table.dim(color) if color else "",
-                label=table.num(y),
-                style=style,
-                label_font={"font-size": "10"},
-            )
+                detail=(table.dim("Company"),),
+                path=table.step("Path"),
+                axis_name=table.num("Line Y"),
+                style={"mark-color": color, "size": "0.35"},
+            ),
+            Pane(
+                "Circle",
+                color=table.dim("Look"),
+                size=table.num("Complaints"),
+                label=label,
+                detail=(table.dim("Company"),),
+                axis_name=table.num("Y"),
+                tips=tuple(ref for _, ref in tip),
+                style={"size": sizes, **shown},
+                cell={"text-align": "center", "vertical-align": "bottom"},
+                label_font={"font-size": "10", "color": ink},
+                tooltip=tooltip(
+                    table.dim("Company"), ("Complaints:", table.num("Complaints")), *tip
+                ),
+            ),
         ],
-        axes=axis(table.num(y), "rows", show=True) + axis(table.step(x), "cols", show=True),
-        **more,
+        axes=axis(table.num("Line Y"), "rows", y_low, y_high)
+        + axis(table.num("Y"), "rows", y_low, y_high, dual=True)
+        + axis(table.num("X"), "cols", x_low, x_high),
+        background=background,
+        listens=True,
     )
 
 
 def build(tables: dict[str, Table], f: dict[str, str], names: list[str], products: list[str]):
-    view = Choice("View", "Place companies", FOR_SIZE, [BY_COUNT, FOR_SIZE])
-    product = Choice(
-        "Product", "Complaints about", NO_CREDIT, [NO_CREDIT, "All products", *products]
-    )
-    company = Choice("Company", "Company", f["top"], names)
-    radar, places, change = tables["Radar"], tables["Places"], tables["Change"]
-    months, goods, answers = tables["Months"], tables["Products"], tables["Answers"]
-    states, records, sizes = tables["States"], tables["Records"], tables["Sizes"]
-    trend, kinds, fixes, nation = (
-        tables["Trend"],
-        tables["Kinds"],
-        tables["Fixes"],
+    company, product = choices(f["worst"], names, products)
+    radar, field_, chosen = tables["Radar"], tables["Field"], tables["Chosen"]
+    months, problems, states, nation = (
+        tables["Months"],
+        tables["Problems"],
+        tables["States"],
         tables["Nation"],
     )
-    label_on = {"mark-labels-show": "true", "mark-labels-cull": "false"}
+    shown = {"mark-labels-show": "true", "mark-labels-cull": "false"}
     middle = {"text-align": "center", "vertical-align": "center"}
     code = plain(states.dim("Code"), 12, "Tableau Bold")
     rate = plain(states.num("Per 100,000"), 9, "Tableau Book")
-    place = run(f"<{records.one('Place')}>", 18, font="Tableau Bold")
-    detail = run(f"<{records.one('Detail')}>", 10, MUTED)
-    fixed = run(f"<{answers.num('Relief')}>", 30, font="Tableau Bold")
-    fixed_note = run("of closed complaints ended with money or another fix", 10, MUTED)
+    record = text(
+        run(f"<{chosen.dim('Company')}>", 20, font="Tableau Semibold"),
+        BREAK,
+        run(f"<{chosen.one('Place')}>", 12, font="Tableau Semibold"),
+        BREAK,
+        run(f"<{chosen.one('Rate')}>", 11, MUTED),
+        BREAK,
+        run(f"<{chosen.one('Fixes')}>", 11, MUTED),
+    )
 
     sheets = [
-        Sheet(
-            name="Radar",
-            table=radar,
-            rows=f"({radar.num('Ring Y')} + {radar.num('Y')})",
-            cols=radar.num("X"),
-            panes=[
-                Pane("Line", detail=(radar.dim("Company"),)),
-                Pane(
-                    "Line",
-                    detail=(radar.dim("Company"),),
-                    path=radar.step("Path"),
-                    axis_name=radar.num("Ring Y"),
-                    style={"mark-color": RING, "size": "0.35"},
-                ),
-                Pane(
-                    "Circle",
-                    color=radar.dim("Band"),
-                    size=radar.num("Complaints"),
-                    label=radar.dim("Company"),
-                    detail=(radar.dim("Company"),),
-                    tips=(
-                        radar.num("Rate"),
-                        radar.num("Place by count"),
-                        radar.num("Place for size"),
-                    ),
-                    axis_name=radar.num("Y"),
-                    style={"size": "2.4", **label_on},
-                    cell={"text-align": "center", "vertical-align": "bottom"},
-                    label_font={"font-size": "10", "color": "#ffffff"},
-                    tooltip=tooltip(
-                        radar.dim("Company"),
-                        ("Complaints:", radar.num("Complaints")),
-                        ("Per $1B in deposits:", radar.num("Rate")),
-                        ("Place by count:", radar.num("Place by count")),
-                        ("Place for its size:", radar.num("Place for size")),
-                    ),
-                ),
+        dots(
+            "Radar",
+            radar,
+            RING,
+            radar.dim("Company"),
+            ((-1.12, 1.12), (-1.08, 1.08)),
+            "2.4",
+            NAVY,
+            "#ffffff",
+            [
+                ("Per $1B in deposits:", radar.num("Rate")),
+                ("Place by count:", radar.num("Place by count")),
+                ("Place for its size:", radar.num("Place for size")),
             ],
-            axes=axis(radar.num("Ring Y"), "rows", -1.08, 1.08)
-            + axis(radar.num("Y"), "rows", -1.08, 1.08, dual=True)
-            + axis(radar.num("X"), "cols", -1.12, 1.12),
-            choice=("View", view),
-            background=NAVY,
-        ),
-        Sheet(
-            name="Two lists",
-            table=places,
-            rows=places.num("Height"),
-            cols=places.step("Across"),
-            panes=[
-                Pane(
-                    "Line",
-                    color=places.dim("Move"),
-                    detail=(places.dim("Company"),),
-                    label=places.one("Label"),
-                    tips=(places.num("Complaints"), places.num("Rate")),
-                    style={
-                        "size": "1.1",
-                        **label_on,
-                        "mark-labels-mode": "line-ends",
-                        "mark-labels-line-first": "true",
-                        "mark-labels-line-last": "true",
-                    },
-                    label_font={"font-size": "9", "color": INK},
-                    tooltip=tooltip(
-                        places.dim("Company"),
-                        ("Complaints:", places.num("Complaints")),
-                        ("Per $1B in deposits:", places.num("Rate")),
-                    ),
-                )
-            ],
-            axes=axis(places.num("Height"), "rows", -23.7, -0.3)
-            + axis(places.step("Across"), "cols", -0.62, 1.62),
-        ),
-        Sheet(
-            name="Size and count",
-            table=sizes,
-            rows=sizes.num("Complaints"),
-            cols=sizes.num("Deposits"),
-            panes=[
-                Pane(
-                    "Circle",
-                    color=sizes.dim("Move"),
-                    label=sizes.dim("Company"),
-                    tips=(sizes.num("Rate"),),
-                    style={"size": "1.5", **label_on, "mark-labels-cull": "true"},
-                    label_font={"font-size": "9", "color": INK},
-                    tooltip=tooltip(
-                        sizes.dim("Company"),
-                        ("Complaints:", sizes.num("Complaints")),
-                        ("Deposits, $ billions:", sizes.num("Deposits")),
-                        ("Per $1B in deposits:", sizes.num("Rate")),
-                    ),
-                )
-            ],
-            axes=axis(sizes.num("Complaints"), "rows", 1000, 60000, log=True, show=True)
-            + axis(sizes.num("Deposits"), "cols", 10, 9000, log=True, show=True),
-        ),
-        Sheet(
-            name="All companies by month",
-            table=trend,
-            rows=trend.num("Complaints"),
-            cols=trend.step("Month"),
-            panes=[
-                Pane(
-                    "Area",
-                    style={"mark-color": BLUE, "mark-transparency": "200"},
-                    tooltip=tooltip(trend.step("Month"), ("Complaints:", trend.num("Complaints"))),
-                )
-            ],
-            axes=axis(trend.num("Complaints"), "rows", show=True)
-            + axis(trend.step("Month"), "cols", show=True),
-            extra_style=f'<style-rule element="label"><format attr="text-format" '
-            f'field="{trend.step("Month")}" value="*mmm yyyy" /></style-rule>',
-        ),
-        Sheet(
-            name="Year on year",
-            table=change,
-            rows=f"({change.dim('Company')} / {change.dim('Change text')})",
-            cols=f"({change.num('Rate line')} + {change.num('Rate')})",
-            panes=[
-                Pane("Line", detail=(change.dim("Company"),)),
-                Pane(
-                    "Line",
-                    path=change.dim("Period"),
-                    axis_name="x" + change.num("Rate line"),
-                    style={"mark-color": PALE, "size": "1.3"},
-                ),
-                Pane(
-                    "Circle",
-                    color=change.dim("State"),
-                    tips=(change.num("Change"), change.one("Period")),
-                    axis_name="x" + change.num("Rate"),
-                    style={"size": "1.5"},
-                    tooltip=tooltip(
-                        change.dim("Company"),
-                        ("Period:", change.one("Period")),
-                        ("Per $1B in deposits:", change.num("Rate")),
-                    ),
-                ),
-            ],
-            axes=axis(change.num("Rate line"), "cols", 4, 1000, log=True, show=True)
-            + axis(change.num("Rate"), "cols", 4, 1000, log=True, dual=True),
-            sorts=[(change.dim("Company"), change.num("Change"), "DESC")],
-            name_width=150,
-        ),
-        Sheet(
-            name="Month by month",
-            table=months,
-            rows=months.dim("Company"),
-            cols=f"({months.part('Month', 'yr')} / {months.part('Month', 'mn')})",
-            panes=[
-                Pane(
-                    "Square",
-                    color=months.num("Against its average"),
-                    label=months.one("Jump mark"),
-                    tips=(months.num("Complaints"), months.num("Expected")),
-                    style={**label_on, "size": "3"},
-                    cell=middle,
-                    label_font={"font-size": "8", "color": INK, "color-mode": "user"},
-                    tooltip=tooltip(
-                        months.dim("Company"),
-                        ("Month:", months.part("Month", "mn")),
-                        ("Year:", months.part("Month", "yr")),
-                        ("Complaints:", months.num("Complaints")),
-                        ("Expected:", months.num("Expected")),
-                        ("Times its average:", months.num("Against its average")),
-                    ),
-                )
-            ],
-            marks=ramp(months.num("Against its average"), 0.2, 2.4, COOL_TO_WARM, center=1),
-            sorts=[(months.dim("Company"), months.num("Company total"), "DESC")],
-            name_width=150,
-            extra_style=f'<style-rule element="label"><format attr="display" '
-            f'field="{months.part("Month", "mn")}" value="false" /></style-rule>',
-        ),
-        bars(
-            "Problems that grew",
-            kinds,
-            "Product",
-            "Change",
-            170,
-            color="Direction",
-            tips=(kinds.num("Complaints"), kinds.num("Complaints year before")),
-        ),
-        line("Fixes by year", fixes, "Year", "Fixed", keep=("Company", ["All companies"])),
-        Sheet(
-            name="What people report",
-            table=goods,
-            rows=goods.dim("Company"),
-            cols=goods.dim("Product"),
-            panes=[
-                Pane(
-                    "Square",
-                    color=goods.num("Share"),
-                    label=goods.num("Share"),
-                    tips=(goods.num("Complaints"),),
-                    style={**label_on, "size": "3"},
-                    cell=middle,
-                    label_font={"font-size": "9"},
-                    tooltip=tooltip(
-                        goods.dim("Company"),
-                        ("Product:", goods.dim("Product")),
-                        ("Share:", goods.num("Share")),
-                        ("Complaints:", goods.num("Complaints")),
-                    ),
-                )
-            ],
-            marks=ramp(goods.num("Share"), 0, 0.9),
-            sorts=[
-                (goods.dim("Company"), goods.num("Company total"), "DESC"),
-                (goods.dim("Product"), goods.num("Product total"), "DESC"),
-            ],
-            name_width=150,
-        ),
-        bars(
-            "Who makes it right",
-            answers,
-            "Company",
-            "Relief",
-            136,
-            color="Level",
-            axes=axis(answers.num("Relief"), "cols", 0, 0.55),
-            tips=(answers.num("On time"), answers.num("Complaints")),
-        ),
-        Sheet(
-            name="State tiles",
-            table=states,
-            rows=states.num("Row"),
-            cols=states.num("Column"),
-            panes=[
-                Pane(
-                    "Square",
-                    color=states.num("Per 100,000"),
-                    label=states.dim("Code"),
-                    more_labels=(states.num("Per 100,000"),),
-                    detail=(states.dim("State"),),
-                    label_style=f"<customized-label>{text(code, BREAK, rate)}</customized-label>",
-                    tips=(states.num("Complaints"), states.num("Place")),
-                    style={**label_on, "size": "6"},
-                    cell=middle,
-                    tooltip=tooltip(
-                        states.dim("State"),
-                        ("Per 100,000 people:", states.num("Per 100,000")),
-                        ("Complaints:", states.num("Complaints")),
-                        ("Place:", states.num("Place")),
-                    ),
-                )
-            ],
-            marks=ramp(states.num("Per 100,000")),
-            axes=axis(states.num("Row"), "rows", -7.6, 0.6)
-            + axis(states.num("Column"), "cols", -0.6, 11.6),
-            choice=("Product", product),
-        ),
-        bars(
-            "Highest states",
-            states,
-            "State",
-            "Per 100,000",
-            136,
-            color="Band",
-            choice=("Product", product),
-            at_most=("Place", 15),
-        ),
-        bars(
-            "States that grew",
-            states,
-            "State",
-            "Change",
-            136,
-            color="Direction",
-            choice=("Product", product),
-            at_most=("Growth place", 12),
-            tips=(states.num("Complaints"), states.num("Complaints year before")),
-        ),
-        bars(
-            "Across the country",
-            nation,
-            "Product",
-            "Per 100,000",
-            200,
-            tips=(nation.num("Complaints"), nation.num("Change")),
         ),
         Sheet(
             name="Its record",
-            table=records,
-            rows=records.dim("Measure"),
+            table=chosen,
+            rows="",
             cols="",
             panes=[
                 Pane(
                     "Text",
-                    label=records.one("Place"),
-                    more_labels=(records.one("Detail"),),
-                    label_style=f"<customized-label>{text(place, BREAK, detail)}</customized-label>",
-                    style=label_on,
-                    cell={"text-align": "left", "vertical-align": "center"},
+                    label=chosen.dim("Company"),
+                    more_labels=(chosen.one("Place"), chosen.one("Rate"), chosen.one("Fixes")),
+                    label_style=f"<customized-label>{record}</customized-label>",
+                    style=shown,
+                    cell={"text-align": "left", "vertical-align": "top"},
                 )
             ],
             choice=("Company", company),
-            header_font=11,
-            name_width=132,
-            sorts=[(records.dim("Measure"), records.num("Order"), "ASC")],
         ),
         Sheet(
             name="Its months",
@@ -1345,279 +966,202 @@ def build(tables: dict[str, Table], f: dict[str, str], names: list[str], product
             + axis(months.step("Month"), "cols", show=True),
             choice=("Company", company),
         ),
-        bars("Its products", goods, "Product", "Complaints", 124, choice=("Company", company)),
+        dots(
+            "Worse and fixes less",
+            field_,
+            PALE,
+            field_.one("Name"),
+            ((-0.14, 0.86), (-0.02, 0.5)),
+            "2.2",
+            SHEET,
+            INK,
+            [("Change in a year:", field_.num("X")), ("Ended with a fix:", field_.num("Y"))],
+            crowded=True,
+        ),
         Sheet(
-            name="Its answers",
-            table=answers,
-            rows="",
-            cols="",
+            name="Its problems",
+            table=problems,
+            rows=problems.dim("Product"),
+            cols=problems.num("Complaints"),
             panes=[
                 Pane(
-                    "Text",
-                    label=answers.num("Relief"),
-                    style=label_on,
-                    label_style=f"<customized-label>{text(fixed, BREAK, fixed_note)}</customized-label>",
-                    cell={"text-align": "left", "vertical-align": "top"},
+                    "Bar",
+                    color=problems.dim("Band"),
+                    label=problems.one("Label"),
+                    tips=(problems.num("Fixed"),),
+                    style={**shown, "size": "1.1"},
+                    label_font={"font-size": "10"},
+                    tooltip=tooltip(
+                        problems.dim("Product"),
+                        ("Complaints:", problems.num("Complaints")),
+                        ("Ended with a fix:", problems.num("Fixed")),
+                    ),
                 )
             ],
+            axes=axis(problems.num("Complaints"), "cols"),
             choice=("Company", company),
+            at_most=("Place", 6),
+            name_width=150,
+            sorts=[(problems.dim("Product"), problems.num("Complaints"), "DESC")],
         ),
-        line("Its fixes by year", fixes, "Year", "Fixed", choice=("Company", company)),
+        Sheet(
+            name="Across the country",
+            table=nation,
+            rows=nation.dim("Product"),
+            cols=nation.num("Per 100,000"),
+            panes=[
+                Pane(
+                    "Bar",
+                    color=nation.dim("Look"),
+                    label=nation.one("Label"),
+                    tips=(nation.num("Complaints"),),
+                    style={**shown, "size": "1.1"},
+                    label_font={"font-size": "10"},
+                    tooltip=tooltip(
+                        nation.dim("Product"),
+                        ("Complaints:", nation.num("Complaints")),
+                        ("Per 100,000 people:", nation.num("Per 100,000")),
+                    ),
+                )
+            ],
+            axes=axis(nation.num("Per 100,000"), "cols", 0, 330),
+            listens=True,
+            name_width=196,
+            sorts=[(nation.dim("Product"), nation.num("Complaints"), "DESC")],
+        ),
+        Sheet(
+            name="State tiles",
+            table=states,
+            rows=states.num("Row"),
+            cols=states.num("Column"),
+            panes=[
+                Pane(
+                    "Square",
+                    color=states.num("Per 100,000"),
+                    label=states.dim("Code"),
+                    more_labels=(states.num("Per 100,000"),),
+                    detail=(states.dim("State"),),
+                    label_style=f"<customized-label>{text(code, BREAK, rate)}</customized-label>",
+                    tips=(states.num("Change"), states.num("Place")),
+                    style={**shown, "size": "5.4"},
+                    cell=middle,
+                    tooltip=tooltip(
+                        states.dim("State"),
+                        ("Per 100,000 people:", states.num("Per 100,000")),
+                        ("Change in a year:", states.num("Change")),
+                        ("Place:", states.num("Place")),
+                    ),
+                )
+            ],
+            marks=ramp(states.num("Per 100,000")),
+            axes=axis(states.num("Row"), "rows", -7.6, 0.6)
+            + axis(states.num("Column"), "cols", -0.6, 11.6),
+            choice=("Product", product),
+        ),
     ]
 
-    worse, better = (
-        ("Worse than its count suggests", CORAL),
-        ("Better than its count suggests", BLUE),
-    )
+    left, right, top = (28, 660), (704, 468), BAND + 18
 
     one = start_page(
         "The radar",
-        1590,
+        960,
         "The biggest pile is not the biggest problem",
-        f"Big banks tend to collect more complaints: they have more customers. Count complaints and "
-        f"{f['drop']} is {f['drop_count']}. Divide by deposits and it falls to {f['drop_size']}, while "
+        f"By count, {f['drop']} is {f['drop_count']}. For its size it is {f['drop_size']}, and "
         f"{f['top']} climbs from {f['top_count']} to 1st.",
     )
-    for i, (value, meaning) in enumerate(
-        [
-            (f["total"], f"complaints in 12 months about these {f['companies']} companies"),
-            (f["median"], "complaints per $1 billion in deposits at the middle company"),
-            (f["top_rate"], f"complaints per $1 billion at {f['top']}, the highest"),
-            (f["fixed"], "of closed complaints ended with money or another fix"),
-        ]
-    ):
-        figure(one, 28 + i * 290, 206, 274, value, meaning)
     card(
         one,
-        (28, 314, 662, 742),
-        "Closer to the center means a higher place",
-        "Bigger dots have more complaints. Direction means nothing. Use the switch to see who moves.",
-        legend=[("Top 5", CORAL), ("6 to 10", BLUE), ("Others", SLATE)],
-        head=66,
-        beside=186,
+        (left[0], top, left[1], 684),
+        "Who stands out for their size",
+        "The closer to the center, the more complaints per $1 billion in deposits. Click a bank.",
+        "Radar",
     )
-    one.control(view, 500, 320, 176, 66, "list")
-    one.chart("Radar", 42, 408, 634, 634)
+    one.panel(right[0], top, right[1], 158)
+    one.chart("Its record", right[0] + 16, top + 14, right[1] - 32, 136)
     card(
         one,
-        (706, 314, 466, 742),
-        "The same companies, two lists",
-        "Left: place by number of complaints. Right: place for its size. Steep lines changed most.",
-        legend=[worse, better],
-        head=78,
-    )
-    one.words(720, 420, 218, 26, run("By count", 10, MUTED, "Tableau Semibold"), background=SHEET)
-    one.words(
-        990, 420, 166, 26, run("For its size", 10, MUTED, "Tableau Semibold"), background=SHEET
-    )
-    one.chart("Two lists", 720, 446, 438, 598)
-    card(
-        one,
-        (28, 1072, 1144, 418),
-        f"Size explains only about {f['explained']} of the differences in count",
-        "Bigger banks tend to get more complaints, so dots drift up to the right, but loosely. "
-        "Up: complaints in 12 months. Across: deposits in $ billions. A dot far above others of its size is the one to question.",
-        "Size and count",
-        legend=[worse, better, ("About the same", SLATE)],
+        (right[0], top + 174, right[1], 510),
+        "Its complaints, month by month",
+        "Coral marks an unusual jump. Credit reporting is left out.",
+        "Its months",
     )
     end_page(
         one,
-        "Card lenders such as Bread Financial and Synchrony hold few deposits for their number of "
-        "customers, which pushes them toward the center.",
-        "Getting worse",
-        "Next: getting worse",
+        "Card lenders such as Bread Financial hold few deposits for their number of customers, "
+        "which pulls them toward the center.",
+        "Who fixes it",
+        "Next: who fixes it",
         f["period"],
     )
 
     two = start_page(
-        "Getting worse",
-        1920,
-        f"{f['rising']} of {f['companies']} drew more complaints for their size",
-        f"Complaints grew faster than deposits almost everywhere. {f['fastest']} rose most, by "
-        f"{f['fastest_change']}, though from a low start: {f['fastest_before']} to {f['fastest_now']} per "
-        f"$1 billion. Only {f['falling']} fell.",
+        "Who fixes it",
+        960,
+        f"{f['worry_count']} banks are getting worse and fixing less",
+        f"{f['worry']} rise faster than the middle bank, and give money back less often.",
     )
     card(
         two,
-        (28, 206, 1144, 330),
-        f"Together, complaints are {f['times']} times what they were in early 2022",
-        f"Complaints each month about all {f['answering']} companies, without credit reporting. The tallest "
-        f"month is {f['spike']}, when {f['spiking']} companies had an unusual jump at once.",
-        "All companies by month",
+        (left[0], top, left[1], 684),
+        "Further right is getting worse. Lower down is fixing less.",
+        "The lines are the middle bank. Coral is worse on both. Click a bank.",
+        "Worse and fixes less",
     )
     card(
         two,
-        (28, 552, 1144, 620),
-        "The rise is almost everywhere",
-        "Each line runs from last year's rate to this year's, in complaints per $1 billion in deposits. "
-        "The scale is stretched, so small and large rates both fit.",
-        "Year on year",
-        legend=[("Year before", SLATE), ("Now, higher", CORAL), ("Now, lower", BLUE)],
+        (right[0], top, right[1], 684),
+        "Why: what the chosen bank's customers report",
+        f"Some problems are rarely fixed anywhere: {f['mortgage_fixed']} of mortgage complaints, against "
+        f"{f['card_fixed']} for credit cards. Coral is under 10%.",
+        "Its problems",
+        head=78,
+        gap=56,
     )
-    card(
-        two,
-        (28, 1188, 1144, 632),
-        "When each company had its worst months",
-        "Each square is one month compared with that company's own average. A dark dot marks an unusual jump: at "
-        "least 1.5 times the expected number, and 50 more.",
-        "Month by month",
-        legend=[("Quieter than its average", BLUE), ("Busier than its average", CORAL)],
-    )
+    two.control(company, right[0] + 16, top + 92, 260, 46, "compact")
     end_page(
         two,
-        "Complaints to the CFPB are growing overall, so compare each company with the others before "
-        "blaming it alone.",
-        "What goes wrong",
-        "Next: what goes wrong",
+        "A fix means the company closed the complaint with money or another remedy. The data does "
+        "not say how many days a reply took.",
+        "What and where",
+        "Next: what and where",
         f["period"],
     )
 
     three = start_page(
-        "What goes wrong",
-        1470,
-        "Nearly all reply on time. Far fewer make it right.",
-        f"{f['prompt']} of {f['answering']} companies answered at least 99% of complaints on time. What the "
-        f"customer gets differs far more: {f['relief']} closed {f['relief_share']} with money or another fix, "
-        "and several mortgage and loan servicers almost none.",
+        "What and where",
+        860,
+        f"Per person, {f['state']} files {f['ratio']} times as many as {f['state_low']}",
+        f"{f['state_rate']} per 100,000 people, against {f['state_low_rate']}. {f['state_next']} come next. "
+        "Choose a problem to see where it is reported most.",
     )
     card(
         three,
-        (28, 206, HALF, 350),
-        f"{f['kind']} complaints grew fastest",
-        "Change in complaints about these companies, against the 12 months before.",
-        "Problems that grew",
-        legend=[("Grew", CORAL), ("Fell", BLUE)],
-    )
-    card(
-        three,
-        (28 + HALF + 16, 206, HALF, 350),
-        f"Fixes: {f['fixed_then']} in 2018, {f['fixed_now']} in 2026",
-        "Share of closed complaints that ended with money or another fix, all companies together. "
-        "2026 runs to October.",
-        "Fixes by year",
-    )
-    card(
-        three,
-        (28, 572, 776, 800),
-        "Card lenders, banks and mortgage firms draw different complaints",
-        "Read across: the share of a company's complaints about each product. Darker is a larger share.",
-        "What people report",
-    )
-    card(
-        three,
-        (820, 572, 352, 800),
-        "Who makes it right",
-        "Share of closed complaints that ended with money or another fix.",
-        "Who makes it right",
-    )
-    end_page(
-        three,
-        "The CFPB records whether a reply was on time, not how many days it took. "
-        f"{f['late']} was lowest, at {f['late_share']}. Rocket Mortgage includes Mr. Cooper.",
-        "Where",
-        "Next: where",
-        f["period"],
-    )
-
-    four = start_page(
-        "Where",
-        1380,
-        "The South speaks up most",
-        f"{f['state']} files {f['state_rate']} complaints per 100,000 people, then {f['state_next']}. This "
-        f"counts every company, and leaves out credit reporting at first because it is {f['credit']} of all "
-        "complaints.",
-    )
-    card(
-        four,
-        (28, 206, 776, 660),
-        "Complaints per 100,000 people",
-        "Every state is drawn the same size, so small ones are not hidden. Darker is higher.",
-        beside=246,
-    )
-    four.control(product, 560, 212, 228, 56, "compact")
-    four.chart("State tiles", 42, 290, 748, 562)
-    card(
-        four,
-        (820, 206, 352, 660),
-        "The 15 highest",
-        "Complaints per 100,000 people.",
-        "Highest states",
-        legend=[("Top 5", CORAL)],
-    )
-    card(
-        four,
-        (28, 882, HALF, 400),
-        "Where complaints grew fastest",
-        "Change against the 12 months before, for the product chosen above. States with fewer than 100 "
-        "complaints a year ago are left out.",
-        "States that grew",
-        head=78,
-    )
-    card(
-        four,
-        (28 + HALF + 16, 882, HALF, 400),
-        "What the whole country complains about",
-        "Complaints per 100,000 people, every company. Credit reporting is left out: it would be "
-        f"{f['credit_rate']}, far off this scale.",
+        (28, top, 452, 584),
+        "What people complain about",
+        "Complaints per 100,000 people, and the change in a year. Click one.",
         "Across the country",
-        head=78,
+    )
+    card(
+        three,
+        (496, top, 676, 584),
+        "Where",
+        "Every state is drawn the same size. Darker is more complaints per 100,000 people.",
+        "State tiles",
     )
     end_page(
-        four,
-        "A high rate can mean more problems, or more people who know where to complain.",
-        "One company",
-        "Next: one company",
-        f["period"],
-    )
-
-    five = start_page(
-        "One company",
-        1310,
-        "Now look up yours",
-        "Choose a company to see its place on each measure, its busiest months, what people complain about "
-        "and how often they get something back.",
-    )
-    five.panel(28, 206, 440, 360)
-    five.control(company, 42, 216, 408, 56, "compact")
-    five.chart("Its record", 42, 284, 412, 268)
-    card(
-        five,
-        (484, 206, 688, 360),
-        "Its complaints each month",
-        "Without credit reporting. A jump is at least 1.5 times the expected number, and 50 more.",
-        "Its months",
-        legend=[("Unusual jump", CORAL)],
-    )
-    card(
-        five,
-        (28, 582, 440, 206),
-        "What the customer gets",
-        f"In the latest 12 months. The middle company gives a fix to about {f['fix_median']}.",
-        "Its answers",
-    )
-    card(
-        five,
-        (484, 582, 688, 630),
-        "What its complaints are about",
-        "Number of complaints in the latest 12 months. The longest bar is its biggest source of trouble.",
-        "Its products",
-    )
-    card(
-        five,
-        (28, 804, 440, 408),
-        "Is it fixing more, or less?",
-        "Share of closed complaints that ended with money or another fix, by year.",
-        "Its fixes by year",
-    )
-    end_page(
-        five,
-        "Places run from most complaints for its size to fewest. Merged companies count as one. Ask "
-        "your own question at complaint-radar-site.onrender.com.",
+        three,
+        "Counts every company, not only the large banks. Credit reporting is left out, because it "
+        "is far larger than everything else together.",
         "The radar",
         "Back to the radar",
         f["period"],
     )
-    return [view, product, company], sheets, [one, two, three, four, five]
+    links = [
+        Link("The radar", "Radar", radar.dim("Company"), company),
+        Link("Who fixes it", "Worse and fixes less", field_.dim("Company"), company),
+        Link("What and where", "Across the country", nation.dim("Product"), product),
+    ]
+    return [company, product], sheets, [one, two, three], links
 
 
 def datasource_xml(table: Table, types: dict[str, str]) -> str:
@@ -1638,6 +1182,13 @@ def datasource_xml(table: Table, types: dict[str, str]) -> str:
     if color_rules:
         color_rules = f'<style><style-rule element="mark">{color_rules}</style-rule></style>'
     instances = "".join(table.instance_xml(table.dim(c)) for c in table.colors)
+    used = [c for c in choices("", [], []) if any(f"[{c.id}]" in x for x in table.clicked.values())]
+    listens = (
+        '<datasource-dependencies datasource="Parameters">'
+        f"{''.join(c.xml(with_members=False) for c in used)}</datasource-dependencies>"
+        if used
+        else ""
+    )
     relation = (
         f'<relation connection="{link}" name="Extract" table="[Extract].[Extract]" type="table" />'
     )
@@ -1651,15 +1202,15 @@ def datasource_xml(table: Table, types: dict[str, str]) -> str:
         f'<metadata-records>{records}</metadata-records></connection><aliases enabled="yes" />'
         f"{''.join(table.column_xml(c) for c in table.columns)}"
         f'<column caption="Extract" datatype="table" name="[__tableau_internal_object_id__].[{obj}]" '
-        f'role="measure" type="quantitative" />{instances}'
+        f'role="measure" type="quantitative" />{table.clicked_xml()}{instances}'
         '<layout dim-ordering="alphabetic" measure-ordering="alphabetic" show-structure="true" />'
-        f"{color_rules}"
+        f"{color_rules}{listens}"
         f'<object-graph><objects><object caption="Extract" id="{obj}"><properties context="">{relation}'
         "</properties></object></objects></object-graph></datasource>"
     )
 
 
-# Without these, Tableau's own window leaves the charts of hidden sheets blank.
+# The panels around a chart's own sheet, as Tableau writes them.
 CARDS = (
     '<cards><edge name="left"><strip size="160"><card type="pages" /><card type="filters" />'
     '<card type="marks" /></strip></edge><edge name="top"><strip size="2147483647">'
@@ -1668,7 +1219,7 @@ CARDS = (
 )
 
 
-def workbook_xml(tables, types, choices, sheets, pages) -> str:
+def workbook_xml(tables, types, parameters, sheets, pages, links) -> str:
     sheet_windows = "".join(
         f'<window class="worksheet" hidden="true" name={quoteattr(s.name)}>{CARDS}<simple-id uuid="{guid("window " + s.name)}" />'
         "</window>"
@@ -1678,12 +1229,13 @@ def workbook_xml(tables, types, choices, sheets, pages) -> str:
         "<?xml version='1.0' encoding='utf-8' ?>\n"
         '<workbook original-version="18.1" source-build="2026.3.2 (20263.26.1120.1648)" '
         'source-platform="mac" version="18.1"><document-format-change-manifest>'
-        "<AnimationOnByDefault /><BasicButtonObject /><BasicButtonObjectTextSupport /><MarkAnimation /><ObjectModelEncapsulateLegacy /><ObjectModelTableType />"
+        "<AnimationOnByDefault /><BasicButtonObject /><BasicButtonObjectTextSupport /><MarkAnimation /><ObjectModelEncapsulateLegacy /><ObjectModelTableType /><ParameterAction />"
         "<SchemaViewerObjectModel /><SheetIdentifierTracking /><SortTagCleanup />"
         "<WindowsPersistSimpleIdentifiers /></document-format-change-manifest><datasources>"
         '<datasource hasconnection="false" inline="true" name="Parameters" version="18.1">'
-        f'<aliases enabled="yes" />{"".join(c.xml() for c in choices)}</datasource>'
+        f'<aliases enabled="yes" />{"".join(c.xml() for c in parameters)}</datasource>'
         f"{''.join(datasource_xml(t, types[t.name]) for t in tables.values())}</datasources>"
+        f"<actions>{''.join(link.xml(i + 1) for i, link in enumerate(links))}</actions>"
         f"<worksheets>{''.join(s.xml() for s in sheets)}</worksheets>"
         f"<dashboards>{''.join(p.xml() for p in pages)}</dashboards>"
         f"<windows>{''.join(p.window(i == 0) for i, p in enumerate(pages))}{sheet_windows}</windows>"
@@ -1705,7 +1257,12 @@ def main() -> None:
             con.execute(f"""COPY "{name}" TO '{work / name}.parquet' (FORMAT parquet)""")
             described = con.execute(f'DESCRIBE "{name}"').fetchall()
             kinds = {c: SQL_TYPES.get(t, ("integer", "20")) for c, t, *_ in described}
-            tables[name] = Table(name, {c: k[0] for c, k in kinds.items()}, COLORS.get(name, {}))
+            tables[name] = Table(
+                name,
+                {c: k[0] for c, k in kinds.items()},
+                COLORS.get(name, {}),
+                CLICKED.get(name, {}),
+            )
             types[name] = {c: k[1] for c, k in kinds.items()}
             columns = ", ".join(
                 f'CAST("{c}" AS DOUBLE PRECISION) AS "{c}"'
@@ -1723,22 +1280,20 @@ def main() -> None:
                 out.execute_command(
                     f'CREATE TABLE "Extract"."Extract" AS (SELECT {columns} FROM external({source}))'
                 )
-        names = [
-            r[0]
-            for r in con.execute('SELECT DISTINCT "Company" FROM "Records" ORDER BY 1').fetchall()
-        ]
+        names = [r[0] for r in con.execute('SELECT "Company" FROM "Chosen" ORDER BY 1').fetchall()]
         products = [
             r[0]
             for r in con.execute(
                 f"""SELECT DISTINCT "Product" FROM "States"
-                    WHERE "Product" NOT IN ('{NO_CREDIT}', 'All products') ORDER BY 1"""
+                    WHERE "Product" <> '{NO_CREDIT}' ORDER BY 1"""
             ).fetchall()
         ]
-        choices, sheets, pages = build(tables, facts, names, products)
+        parameters, sheets, pages, links = build(tables, facts, names, products)
         website = for_website(con)
         with zipfile.ZipFile(OUTPUT, "w", zipfile.ZIP_DEFLATED) as bundle:
             bundle.writestr(
-                "Complaint Radar.twb", workbook_xml(tables, types, choices, sheets, pages)
+                "Complaint Radar.twb",
+                workbook_xml(tables, types, parameters, sheets, pages, links),
             )
             for name in TABLES:
                 bundle.write(work / f"{name}.hyper", f"Data/tableau/{name}.hyper")

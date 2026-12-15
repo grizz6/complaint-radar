@@ -13,7 +13,7 @@ compared fairly.
 [![The radar page of the dashboard: companies closer to the center have more complaints for their size](docs/images/dashboard.png)](https://complaint-radar-site.onrender.com)
 
 **[Open the website](https://complaint-radar-site.onrender.com)** or the
-**[five-page Tableau dashboard](https://public.tableau.com/views/ComplaintRadar_17972048001850/Theradar)**. JPMorgan
+**[Tableau dashboard](https://public.tableau.com/views/ComplaintRadar_17972048001850/Theradar)**. JPMorgan
 Chase receives the second most complaints of any ranked company, but falls to 20th of 23 once deposits are taken into
 account. The [dashboard guide](docs/dashboard.md) explains every chart and where it can mislead.
 
@@ -90,7 +90,7 @@ Data files are never committed. Tests that need the local samples skip when they
 | `data/` | Local data, never uploaded except small Parquet samples and the provenance record |
 | `infra/` | AWS infrastructure as code (CDK, Python), starting with the cost alarms |
 | `dbt/` | SQL models and their tests, with their own Python environment |
-| `dashboards/` | Builds the five-page Tableau dashboard from the result tables |
+| `dashboards/` | Builds the Tableau dashboard from the result tables |
 | `website/` | The public website (React), with its own packages |
 | `api/` | The classifier service behind the website (FastAPI), with its own environment |
 | `render.yaml` | Setup of the website and the free server that runs the classifier service, both on Render |

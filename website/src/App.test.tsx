@@ -8,8 +8,8 @@ import { CompanyPage } from "./CompanyPage";
 import { ComparePage } from "./ComparePage";
 import { DashboardPage } from "./DashboardPage";
 import { change, ordinal, rate, share, type Companies, type Ranking, type Summary } from "./data";
-import { findings } from "./findings";
 import { Home } from "./Home";
+import { field, verdict } from "./standing";
 import { ticks } from "./MonthlyChart";
 import { compareLink, parseRoute, slugOf } from "./routes";
 
@@ -49,6 +49,16 @@ const summary: Summary = {
   ],
 };
 
+/** The same banks, each with a share of complaints it fixed. */
+const wide: Summary = {
+  ...summary,
+  responses: [
+    { company: "Giant Bank", closed_complaints: 9000, on_time_pct: 99.9, relief_pct: 20 },
+    { company: "Small Bank", closed_complaints: 1000, on_time_pct: 95.5, relief_pct: 5 },
+    { company: "Steady Bank", closed_complaints: 2000, on_time_pct: 99.5, relief_pct: 40 },
+  ],
+};
+
 const month = (iso: string, complaints: number, is_jump = false) => ({
   month: iso,
   complaints,
@@ -77,14 +87,14 @@ function order(): (string | null)[] {
 }
 
 test("switching to size rearranges the ranking", () => {
-  render(<Home summary={summary} companies={companies} />);
+  render(<Home summary={summary} />);
   expect(order()).toEqual(["Giant Bank", "Steady Bank", "Small Bank"]);
   fireEvent.click(screen.getByLabelText("For its size"));
   expect(order()).toEqual(["Small Bank", "Steady Bank", "Giant Bank"]);
 });
 
 test("on the radar, a higher place is closer to the center", () => {
-  const { container } = render(<Home summary={summary} companies={companies} />);
+  const { container } = render(<Home summary={summary} />);
   const far = (name: string) => {
     const blip = container.querySelector<SVGGElement>(`.blip[data-company="${name}"]`)!;
     return Math.hypot(...blip.style.transform.match(/-?\d+/g)!.map(Number));
@@ -99,14 +109,19 @@ test("every ranked company has its own direction on the radar", () => {
   expect(new Set(angles).size).toBe(angles.length);
 });
 
-test("a chapter on the home page opens the matching dashboard page", () => {
-  render(<Home summary={summary} companies={companies} />);
-  const link = screen.getByRole("link", { name: "Explore the states by product" });
-  expect(link.getAttribute("href")).toBe("#/dashboard/where");
-  cleanup();
-  render(<DashboardPage slug="where" />);
-  expect(screen.getByRole("link", { name: "Where" }).getAttribute("aria-current")).toBe("page");
-  expect(screen.getByRole("img").getAttribute("alt")).toContain("The South speaks up most");
+test("choosing a bank on the radar follows it into the second chart", () => {
+  const { container } = render(<Home summary={wide} />);
+  fireEvent.click(container.querySelector('.blip[data-company="Steady Bank"]')!);
+  expect(container.querySelector(".quadrant .followed title")!.textContent).toContain("Steady Bank");
+  expect(container.querySelector(".second-text .company")!.textContent).toContain(
+    "Steady Bank is down 5% in a year and closes 40% of complaints",
+  );
+});
+
+test("an address can open the radar on one bank", () => {
+  render(<Home summary={wide} slug="small-bank" />);
+  expect(screen.getByRole("heading", { name: "Small Bank" })).toBeTruthy();
+  expect((screen.getByLabelText("For its size") as HTMLInputElement).checked).toBe(true);
 });
 
 test("the dashboard shows a picture until Tableau has drawn the page", () => {
@@ -115,7 +130,7 @@ test("the dashboard shows a picture until Tableau has drawn the page", () => {
     addEventListener: () => {},
     removeEventListener: () => {},
   }));
-  const { container } = render(<DashboardPage slug="where" />);
+  const { container } = render(<DashboardPage slug="what-and-where" chosen="Rocket Mortgage (with Mr. Cooper)" />);
   const frame = container.querySelector("iframe")!;
   const tell = (data: string, origin = "https://public.tableau.com") =>
     act(() => {
@@ -124,6 +139,8 @@ test("the dashboard shows a picture until Tableau has drawn the page", () => {
       );
     });
   const box = container.querySelector(".viz")!;
+  // The bank chosen on the site is already chosen when the dashboard opens.
+  expect(frame.src).toContain("&Company=Rocket%20Mortgage");
   expect(box.className).toBe("viz loading");
   tell("tableau.completed", "https://example.com");
   expect(box.className).toBe("viz loading");
@@ -136,31 +153,44 @@ test("the dashboard shows a picture until Tableau has drawn the page", () => {
   vi.useRealTimers();
   expect(box.className).toBe("viz live");
   // Tableau cannot tell the site when someone changes page in it, so the site has the button.
-  expect(screen.getByRole("link", { name: "Next: one company" }).getAttribute("href")).toBe(
-    "#/dashboard/one-company",
-  );
+  expect(screen.getByRole("link", { name: "Look up a bank" }).getAttribute("href")).toBe("#/company");
 });
 
 test("following a company shows both of its places", () => {
-  render(<Home summary={summary} companies={companies} />);
-  fireEvent.click(screen.getByRole("button", { name: "Small Bank" }));
+  render(<Home summary={summary} />);
+  fireEvent.click(screen.getByText("Small Bank", { selector: ".ranking button" }));
   const panel = screen.getByRole("heading", { name: "Small Bank" }).parentElement!;
   expect(panel.textContent).toContain("3rd by count, 1st for its size, out of 3");
-  expect(panel.textContent).toContain("$10.0 billion in deposits: 100 per $1 billion");
 });
 
 test("companies without a rank are listed with the reason", () => {
-  render(<Home summary={summary} companies={companies} />);
+  render(<Home summary={summary} />);
   expect(order()).not.toContain("Odd Bank");
-  expect(screen.getByText("Too few complaints", { exact: false })).toBeTruthy();
+  expect(screen.getByText(/Odd Bank is not ranked: Too few complaints/)).toBeTruthy();
 });
 
-test("findings come from the numbers", () => {
-  const [rising, replies] = findings(summary);
-  expect(rising!.title).toBe("Complaint rates rose for 2 of 3 banks");
-  expect(rising!.text).toContain("Small Bank rose fastest: 500 complaints became 1,000");
-  expect(replies!.text).toContain("1 of 2 companies");
-  expect(replies!.text).toContain("Giant Bank closed 20% with money or another fix");
+test("the corner to worry about holds banks that rise faster and fix less than the middle", () => {
+  const { worry, middleChange, middleFixes } = field(wide);
+  expect([middleChange, middleFixes]).toEqual([20, 20]);
+  expect(worry.map((p) => p.company)).toEqual(["Small Bank"]);
+});
+
+test("one sentence joins a bank's three measures", () => {
+  expect(verdict(wide, "Small Bank")).toBe(
+    "It draws many complaints for its size (1st of 3), the rate is rising faster than most, and it gives money back less often than most.",
+  );
+  expect(verdict(wide, "Odd Bank")).toBe("It cannot be ranked for its size.");
+});
+
+test("the search takes a nickname, and Enter opens the first match", () => {
+  render(<CompanyPage summary={real} companies={records} slug={null} />);
+  const box = screen.getByLabelText("Bank or lender");
+  fireEvent.change(box, { target: { value: "bofa" } });
+  expect(screen.getAllByRole("listitem")).toHaveLength(1);
+  fireEvent.submit(box.closest("form")!);
+  expect(location.hash).toBe("#/company/bank-of-america");
+  fireEvent.change(box, { target: { value: "zzz" } });
+  expect(screen.getByText(/No bank here matches/)).toBeTruthy();
 });
 
 test("a failed download explains what to do", async () => {
@@ -183,15 +213,13 @@ test("numbers read naturally", () => {
   ]);
 });
 
-test("a company page shows its ranks, jumps and products", () => {
+test("a company page joins its measures, jumps and products", () => {
   render(<CompanyPage summary={summary} companies={companies} slug="giant-bank" />);
   const text = screen.getByRole("main").textContent!;
   expect(text).toContain("9,000 complaints from November 2025 to October 2026");
   expect(text).toContain("3rd of 3");
   expect(text).toContain("1 unusual jump since January 2026");
-  expect(text).toContain("answered 99.9% of 9,000 closed complaints on time");
-  // Two products under 1% are added together.
-  expect(text).toContain("Everything else50");
+  expect(text).toContain("answered 99.9% of complaints on time");
 });
 
 test("the arrow keys read the chart month by month", () => {
@@ -204,9 +232,7 @@ test("the arrow keys read the chart month by month", () => {
 
 test("a company without a rank shows the reason instead of a number", () => {
   render(<CompanyPage summary={summary} companies={companies} slug="odd-bank" />);
-  expect(screen.getAllByText("Not ranked")).toHaveLength(3);
-  expect(screen.getAllByText("No size figure for this measure")).toHaveLength(2);
-  expect(screen.getByText("Too few complaints")).toBeTruthy();
+  expect(screen.getByText("Not ranked: Too few complaints")).toBeTruthy();
 });
 
 test("an unknown company points back to the list", () => {
@@ -234,7 +260,8 @@ test("addresses survive a round trip", () => {
     page: "compare",
     slugs: ["ally", "pnc"],
   });
-  expect(parseRoute("")).toEqual({ page: "home" });
+  expect(parseRoute("")).toEqual({ page: "home", slug: null });
+  expect(parseRoute("#/radar/ally")).toEqual({ page: "home", slug: "ally" });
 });
 
 test("the chart axis uses round numbers and always reaches the highest month", () => {
@@ -364,7 +391,7 @@ test("a pasted complaint is told apart from a question", () => {
 });
 
 function openBox(question: string) {
-  render(<AskBox route={{ page: "home" }} summary={real} companies={records} />);
+  render(<AskBox route={{ page: "home", slug: null }} summary={real} companies={records} />);
   fireEvent.click(screen.getByRole("button", { name: "Ask a question" }));
   fireEvent.change(screen.getByLabelText("Your question"), { target: { value: question } });
   fireEvent.click(screen.getByRole("button", { name: "Ask" }));

@@ -156,3 +156,5 @@
 - **Deep test (2026-12-15):** 974 questions were checked against the data, and every page at eight screen widths. Fixed:
   the ask panel losing its title after many questions, an error page when a Tableau page is missing or slow (a picture
   now stays until the live page is drawn), compare links that repeat a company, and the width on the smallest phones.
+- **One connected story (2026-12-15):** one chosen bank now runs through the website and the dashboard. The home page went
+  from six sections to two pictures, the dashboard from 19 charts to 7 linked ones, and looking up a bank is a search.

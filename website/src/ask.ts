@@ -264,7 +264,7 @@ function everyoneThen(when: Time, companies: Companies): Answer {
   return {
     text: `The companies here drew ${whole(total)} complaints in ${when.name}, leaving out credit reporting.${againstYearBefore(Object.values(companies), when)}${coverage(months, when)} The most by count:`,
     rows: rows.slice(0, 5).map((r) => ({ ...r, label: whole(r.value) })),
-    links: [{ label: "See every month", href: dashboardLink("getting-worse") }],
+    links: [{ label: "See it on the dashboard", href: dashboardLink("the-radar") }],
   };
 }
 
@@ -277,7 +277,7 @@ function noSuchTime(when: Time, companies: Companies): string {
 }
 
 /** Longer names first, so "Bank of America" is not also read as another bank. */
-function findCompanies(asked: string, names: string[]): { found: string[]; rest: string } {
+export function findCompanies(asked: string, names: string[]): { found: string[]; rest: string } {
   const known = names
     .flatMap((name) => [name.toLowerCase(), ...(NICKNAMES[name] ?? [])].map((w) => ({ w, name })))
     .sort((a, b) => b.w.length - a.w.length);
@@ -551,7 +551,7 @@ function oneState(state: State): Answer {
   const at = dashboard.states.indexOf(state) + 1;
   return {
     text: `${state.name} files ${whole(state.rate)} complaints per 100,000 people, ${ordinal(at)} of ${dashboard.states.length} (with DC and Puerto Rico). That is ${change(state.change).toLowerCase()} from the year before. It counts every company and leaves out credit reporting.`,
-    links: [{ label: "See the map", href: dashboardLink("where") }],
+    links: [{ label: "See the map", href: dashboardLink("what-and-where") }],
     next: ["Which states complain the most?", "Where did complaints grow fastest?"],
   };
 }
@@ -561,7 +561,7 @@ function someStates(states: State[]): Answer {
   return {
     text: `${high.name} files more: ${whole(high.rate)} complaints per 100,000 people, against ${whole(low.rate)} in ${low.name}. This counts every company and leaves out credit reporting.`,
     rows: states.map((s) => ({ name: s.name, value: s.rate, label: whole(s.rate) })),
-    links: [{ label: "See the map", href: dashboardLink("where") }],
+    links: [{ label: "See the map", href: dashboardLink("what-and-where") }],
   };
 }
 
@@ -581,7 +581,7 @@ function allStates(asked: string): Answer {
         ? { name: s.name, value: s.change, label: `+${Math.round(s.change)}%` }
         : { name: s.name, value: s.rate, label: whole(s.rate) },
     ),
-    links: [{ label: "See the map", href: dashboardLink("where") }],
+    links: [{ label: "See the map", href: dashboardLink("what-and-where") }],
     next: ["How does Texas compare?", "Where did complaints grow fastest?"],
   };
 }
@@ -616,7 +616,7 @@ function oneProduct(
   return {
     text: `${/\bbest\b|should i/.test(asked) ? "I can't say which is best: complaints say nothing about rates or fees. " : ""}${country ? `Nationwide, ${name.toLowerCase()} complaints are ${change(country.change).toLowerCase()} from the year before, at ${whole(country.rate)} per 100,000 people. ` : ""}These companies draw the most by count. It is not adjusted for size, so big names come first:`,
     rows: rows.map((r) => ({ ...r, label: whole(r.value) })),
-    links: [{ label: "See what people report", href: dashboardLink("what-goes-wrong") }],
+    links: [{ label: "See what people report", href: dashboardLink("who-fixes-it") }],
   };
 }
 
@@ -646,7 +646,7 @@ function everyone(asked: string, summary: Summary, companies: Companies): Answer
         value: value(r),
         label: fixes ? `${r.relief_pct.toFixed(0)}%` : share(r.on_time_pct),
       })),
-      links: [{ label: "See all companies", href: dashboardLink("what-goes-wrong") }],
+      links: [{ label: "See all companies", href: dashboardLink("who-fixes-it") }],
       next: [fixes ? "Who gives money back least often?" : "Who gives money back most often?"],
     };
   }
@@ -659,7 +659,7 @@ function everyone(asked: string, summary: Summary, companies: Companies): Answer
     return {
       text: "Months with an unusual jump in the last five years:",
       rows: rows.map((r) => ({ ...r, label: String(r.value) })),
-      links: [{ label: "See every month", href: dashboardLink("getting-worse") }],
+      links: [{ label: "See it on the dashboard", href: dashboardLink("the-radar") }],
       next: ["What counts as an unusual jump?"],
     };
   }
@@ -681,7 +681,7 @@ function everyone(asked: string, summary: Summary, companies: Companies): Answer
         value: Math.abs(r.rate_change_pct!),
         label: change(r.rate_change_pct),
       })),
-      links: [{ label: "See the whole change", href: dashboardLink("getting-worse") }],
+      links: [{ label: "See who is getting worse", href: dashboardLink("the-radar") }],
       next: ["Which states grew fastest?", "Which companies had unusual jumps?"],
     };
   }
@@ -717,7 +717,7 @@ function everyone(asked: string, summary: Summary, companies: Companies): Answer
     return {
       text: "Across the country, leaving out credit reporting, people complain most about these. Numbers are per 100,000 people:",
       rows: dashboard.products.slice(0, 5).map((p) => ({ name: p.name, value: p.rate, label: whole(p.rate) })),
-      links: [{ label: "See what people report", href: dashboardLink("what-goes-wrong") }],
+      links: [{ label: "See what people report", href: dashboardLink("who-fixes-it") }],
     };
   return {
     text: "I can't answer that from this data. I know 29 banks and lenders, the states, and products such as credit cards and mortgages: how many complaints, for what size, whether they are rising, and how they were closed. Try one of these:",
