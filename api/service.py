@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MODEL = ROOT / "data" / "processed" / "classifier" / "svm.joblib"
 # Only the website may call the service from a browser.
 WEBSITES = [
-    "https://complaint-radar.onrender.com",
+    "https://complaint-radar-site.onrender.com",
     "http://localhost:5173",
     "http://127.0.0.1:5173",
 ]
@@ -103,7 +103,7 @@ def create_app(model_path: Path | None = None) -> FastAPI:
         return {
             "service": "Complaint Radar classifier",
             "status": "running",
-            "website": "https://complaint-radar.onrender.com/#/classify",
+            "website": "https://complaint-radar-site.onrender.com/#/classify",
         }
 
     @app.get("/health")

@@ -2,7 +2,8 @@
 services:
   # The website: plain files, which Render serves for free and never puts to sleep.
   - type: web
-    name: complaint-radar
+    # complaint-radar.onrender.com already belongs to another Render app.
+    name: complaint-radar-site
     runtime: static
     rootDir: website
     # The two data files are not in the repository. They come from the website-files release.
