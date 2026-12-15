@@ -1,11 +1,12 @@
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["duckdb>=1.4", "tableauhyperapi>=0.0.27579"]
+# dependencies = ["duckdb>=1.4", "pyshp>=3", "tableauhyperapi>=0.0.27579"]
 # ///
 # ruff: noqa: E501 (the workbook is XML, and breaking its lines makes it harder to read)
 """Build the three-page Tableau dashboard: its data files and the workbook itself.
 
-Reads data/tableau/mart_*.parquet (copied from the S3 bucket) and writes
+Reads data/tableau/mart_*.parquet (copied from the S3 bucket) and the Census Bureau's state
+outlines (state_outlines in sources.yaml), and writes
 data/tableau/Complaint Radar.twbx, plus the headlines the website shows beside
 each page (website/src/dashboard.json). Run with: uv run dashboards/build_dashboard.py
 """
@@ -22,10 +23,12 @@ from xml.sax.saxutils import escape, quoteattr
 
 import duckdb
 from tableauhyperapi import Connection, CreateMode, HyperProcess, Telemetry, escape_string_literal
+from us_map import outlines
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data" / "tableau"
 BEARINGS = ROOT / "website" / "src" / "bearings.json"  # shared with the website's radar
+OUTLINES = ROOT / "data" / "raw" / "census" / "cb_2025_us_state_20m.zip"
 OUTPUT = DATA / "Complaint Radar.twbx"
 FOR_WEBSITE = ROOT / "website" / "src" / "dashboard.json"
 
@@ -40,21 +43,7 @@ ALL = "all_per_billion_deposits"
 MERGED = " (with Mr. Cooper)"
 NO_CREDIT = "All except credit reporting"
 WIDTH = 1200
-
-# Where each state sits when every state is drawn the same size: (column, row).
-STATE_TILES = {
-    "AK": (0, 0), "ME": (11, 0), "VT": (10, 1), "NH": (11, 1),
-    "WA": (1, 2), "ID": (2, 2), "MT": (3, 2), "ND": (4, 2), "MN": (5, 2), "IL": (6, 2),
-    "WI": (7, 2), "MI": (8, 2), "NY": (9, 2), "RI": (10, 2), "MA": (11, 2),
-    "OR": (1, 3), "NV": (2, 3), "WY": (3, 3), "SD": (4, 3), "IA": (5, 3), "IN": (6, 3),
-    "OH": (7, 3), "PA": (8, 3), "NJ": (9, 3), "CT": (10, 3),
-    "CA": (1, 4), "UT": (2, 4), "CO": (3, 4), "NE": (4, 4), "MO": (5, 4), "KY": (6, 4),
-    "WV": (7, 4), "VA": (8, 4), "MD": (9, 4), "DE": (10, 4),
-    "AZ": (2, 5), "NM": (3, 5), "KS": (4, 5), "AR": (5, 5), "TN": (6, 5), "NC": (7, 5),
-    "SC": (8, 5), "DC": (9, 5),
-    "OK": (4, 6), "LA": (5, 6), "MS": (6, 6), "AL": (7, 6), "GA": (8, 6),
-    "HI": (0, 7), "TX": (4, 7), "FL": (9, 7), "PR": (11, 7),
-}  # fmt: skip
+EVERYTHING = "All combined"  # the same total, short enough for a chart
 
 
 # ---------------------------------------------------------------- data
@@ -83,10 +72,6 @@ def prepare(con: duckdb.DuckDBPyConnection) -> dict[str, str]:
     places = [(c.replace(MERGED, ""), d) for c, d in json.loads(BEARINGS.read_text()).items()]
     con.execute("CREATE TABLE bearings (company VARCHAR, degrees DOUBLE)")
     con.executemany("INSERT INTO bearings VALUES (?, ?)", places)
-    con.execute("CREATE TABLE tiles (code VARCHAR, col INTEGER, row_number INTEGER)")
-    con.executemany(
-        "INSERT INTO tiles VALUES (?, ?, ?)", [(c, *at) for c, at in STATE_TILES.items()]
-    )
     con.execute(f"""
         CREATE TABLE ranked AS
         SELECT r.company, r.complaints, r.complaint_rate AS rate, r.rate_change_pct / 100 AS change,
@@ -141,11 +126,11 @@ def prepare(con: duckdb.DuckDBPyConnection) -> dict[str, str]:
                CASE WHEN r.company IS NULL THEN 'Not ranked for its size'
                     ELSE format('#{{}} of {{}} for its size, #{{}} by count', size_rank, companies, count_rank)
                END AS "Place",
-               CASE WHEN r.company IS NULL THEN 'It holds no deposits that fit its complaints.'
-                    ELSE format('{{:.1f}} complaints per $1 billion in deposits, {{}} {{:.0f}}% in a year.',
-                                rate, CASE WHEN r.change >= 0 THEN 'up' ELSE 'down' END, round(abs(r.change) * 100))
-               END AS "Rate",
-               format('{{:.0f}}% ended with money or another fix. The middle bank: {{:.0f}}%.',
+               CASE WHEN r.company IS NULL THEN 'Its deposits do not fit its complaints'
+                    ELSE format('{{:.1f}} per $1 billion in deposits', rate) END AS "Rate",
+               CASE WHEN r.company IS NULL THEN 'So it has no rate to compare'
+                    ELSE 'The rate is ' || {spoken("r.change")} END AS "Trend",
+               format('{{:.0f}}% ended with a fix (middle: {{:.0f}}%)',
                       round(a.relief_pct), round(m.fixed * 100)) AS "Fixes"
         FROM {mart("company_responses")} AS a LEFT JOIN ranked AS r USING (company), middle AS m
     """)
@@ -175,22 +160,34 @@ def prepare(con: duckdb.DuckDBPyConnection) -> dict[str, str]:
     con.execute(f"""
         CREATE TABLE "States" AS
         WITH source AS (
-            SELECT state_name, state_code, population, product_category AS product, complaints AS n,
+            SELECT state_name, state_code, population, {SHORT} AS product, complaints AS n,
                    prior_complaints AS prior
-            FROM {mart("state_rates")}
+            FROM {mart("state_rates")} WHERE product_category <> 'Credit reporting'
         ), choices AS (
-            SELECT * FROM source WHERE product <> 'Credit reporting'
-            UNION ALL SELECT state_name, state_code, any_value(population), '{NO_CREDIT}', sum(n),
+            SELECT * FROM source
+            UNION ALL SELECT state_name, state_code, any_value(population), '{EVERYTHING}', sum(n),
                              sum(prior)
-                      FROM source WHERE product <> 'Credit reporting' GROUP BY ALL
+                      FROM source GROUP BY ALL
+        ), nation AS (
+            SELECT product, sum(n) / sum(population) * 100000 AS rate FROM choices GROUP BY ALL
+        ), placed AS (
+            SELECT *, n / population * 100000 AS rate, n / nullif(prior, 0) - 1 AS change,
+                   row_number() OVER (PARTITION BY product ORDER BY n / population DESC) AS place,
+                   count(*) OVER (PARTITION BY product) AS places
+            FROM choices
         )
         SELECT state_name AS "State", state_code AS "Code", product AS "Product",
-               n::BIGINT AS "Complaints", n / population * 100000 AS "Per 100,000",
-               n / nullif(prior, 0) - 1 AS "Change", col::DOUBLE AS "Column",
-               -row_number::DOUBLE AS "Row",
-               row_number() OVER (PARTITION BY product ORDER BY n / population DESC) AS "Place"
-        FROM choices JOIN tiles ON code = state_code
+               n::BIGINT AS "Complaints", p.rate AS "Per 100,000", nation.rate AS "Nation",
+               change AS "Change", place AS "Place",
+               format('{{:,.0f}} vs {{:,.0f}}', round(p.rate), round(nation.rate)) AS "Label",
+               format('{{:,.0f}} per 100,000 people', round(p.rate)) AS "Rate",
+               CASE WHEN product = '{EVERYTHING}' THEN 'All problems combined' ELSE product END
+                   AS "About",
+               format('#{{}} of {{}}, {{}}', place, places, {spoken("change")}) AS "Standing",
+               CASE WHEN p.rate > nation.rate THEN 'Above the country' ELSE 'Below' END AS "Band"
+        FROM placed AS p JOIN nation USING (product)
     """)
+    draw_states(con)
     con.execute(f"""
         CREATE TABLE "Nation" AS
         WITH fixes AS (
@@ -210,14 +207,71 @@ def prepare(con: duckdb.DuckDBPyConnection) -> dict[str, str]:
         )
         SELECT product AS "Product", listed.n::BIGINT AS "Complaints",
                listed.n / people.n * 100000 AS "Per 100,000", listed.n / prior - 1 AS "Change",
-               fixed AS "Fixed",
-               format('{{:.0f}}, {{}}', listed.n / people.n * 100000,
-                      CASE WHEN abs(listed.n / prior - 1) < 0.005 THEN 'no change'
-                           ELSE format('{{}} {{:.0f}}%', CASE WHEN listed.n >= prior THEN 'up' ELSE 'down' END,
-                                       round(abs(listed.n / prior - 1) * 100)) END) AS "Label"
+               fixed AS "Fixed"
         FROM listed LEFT JOIN fixes ON product = product_category, people
     """)
     return figures(con)
+
+
+def spoken(change: str) -> str:
+    """SQL that says a change the way a person would."""
+    return f"""CASE WHEN {change} IS NULL THEN 'new this year'
+        WHEN abs({change}) < 0.005 THEN 'no change in a year'
+        ELSE format('{{}} {{:.0f}}% in a year', CASE WHEN {change} > 0 THEN 'up' ELSE 'down' END,
+                    round(abs({change}) * 100)) END"""
+
+
+# A name is drawn inside its state only where this much room (in kilometers) surrounds it.
+ROOM = 72
+SHADES = 40
+
+
+def draw_states(con: duckdb.DuckDBPyConnection) -> None:
+    """The map: every point of every border, once per problem, so a click can recolor it."""
+    if not OUTLINES.exists():
+        raise SystemExit(f"Download the state_outlines file in sources.yaml to {OUTLINES}")
+    points, names = [], []
+    for state in outlines(OUTLINES):
+        names.append((state.code, *state.label, state.room))
+        for piece, ring in enumerate(state.pieces):
+            points += [(state.code, piece, step, x, y) for step, (x, y) in enumerate(ring)]
+    con.execute(
+        "CREATE TABLE points (abbr VARCHAR, piece INTEGER, step INTEGER, x DOUBLE, y DOUBLE)"
+    )
+    con.begin()  # one transaction, or 14,000 small writes
+    con.executemany("INSERT INTO points VALUES (?, ?, ?, ?, ?)", points)
+    con.commit()
+    con.execute("CREATE TABLE names (abbr VARCHAR, x DOUBLE, y DOUBLE, room DOUBLE)")
+    con.executemany("INSERT INTO names VALUES (?, ?, ?, ?)", names)
+    missing = con.execute(
+        """SELECT DISTINCT "Code" FROM "States" ANTI JOIN names ON abbr = "Code" """
+    ).fetchall()
+    if missing:
+        raise SystemExit(f"No outline for {missing}")
+    # Tableau cannot write on a filled shape, so a state's name is the label of a line with a
+    # single point. That shows as a small dot, so it gets the color of the state under it. White letters go on the dark states.
+    con.execute(f"""
+        CREATE TABLE "Map" AS
+        WITH shade AS (
+            SELECT *, ("Per 100,000" - min("Per 100,000") OVER by_product)
+                      / (max("Per 100,000") OVER by_product - min("Per 100,000") OVER by_product)
+                      AS depth
+            FROM "States" WINDOW by_product AS (PARTITION BY "Product")
+        )
+        SELECT "State", "Product", piece AS "Piece", step AS "Path", x AS "X", y AS "Y",
+               y AS "Line Y", "Complaints", "Per 100,000", "Change", "Place",
+               '' AS "Dark name", '' AS "Light name", '' AS "Shade"
+        FROM shade JOIN points ON abbr = "Code"
+        UNION ALL
+        SELECT "State", "Product", -1, 0, x, {NOWHERE}, y, "Complaints", "Per 100,000",
+               "Change", "Place", CASE WHEN depth < 0.5 THEN "Code" ELSE '' END,
+               CASE WHEN depth < 0.5 THEN '' ELSE "Code" END,
+               'Shade ' || least({SHADES} - 1, floor(depth * {SHADES}))::INT
+        FROM shade JOIN names ON abbr = "Code" WHERE room >= {ROOM}
+    """)
+
+
+NOWHERE = 99_999.0  # off the map
 
 
 def figures(con: duckdb.DuckDBPyConnection) -> dict[str, str]:
@@ -242,12 +296,12 @@ def figures(con: duckdb.DuckDBPyConnection) -> dict[str, str]:
     ]
     fixes = dict(con.execute('SELECT "Product", "Fixed" FROM "Nation"').fetchall())
     states = con.execute(
-        f"""SELECT "State", "Per 100,000" FROM "States" WHERE "Product" = '{NO_CREDIT}'
+        f"""SELECT "State", "Per 100,000" FROM "States" WHERE "Product" = '{EVERYTHING}'
             ORDER BY "Place" LIMIT 3"""
     ).fetchall()
     lowest = one(
         f"""SELECT "State", "Per 100,000" FROM "States"
-            WHERE "Product" = '{NO_CREDIT}' AND "State" <> 'Puerto Rico' ORDER BY "Place" DESC"""
+            WHERE "Product" = '{EVERYTHING}' AND "State" <> 'Puerto Rico' ORDER BY "Place" DESC"""
     )
     return {
         "state_low": lowest[0],
@@ -284,10 +338,9 @@ def for_website(con: duckdb.DuckDBPyConnection) -> dict[str, list[dict]]:
 
     return {
         "states": rows(
-            f"""SELECT "State" AS name, "Code" AS code, "Column"::INT AS col, -"Row"::INT AS row,
-                       round("Per 100,000", 3) AS rate, "Complaints" AS complaints,
+            f"""SELECT "State" AS name, "Code" AS code, round("Per 100,000", 3) AS rate, "Complaints" AS complaints,
                        round("Change" * 100, 1) AS change
-                FROM "States" WHERE "Product" = '{NO_CREDIT}' ORDER BY "Place" """
+                FROM "States" WHERE "Product" = '{EVERYTHING}' ORDER BY "Place" """
         ),
         "products": rows(
             """SELECT "Product" AS name, round("Per 100,000", 3) AS rate,
@@ -305,12 +358,27 @@ def ordinal(n: int) -> str:
 # ---------------------------------------------------------------- workbook pieces
 
 DOTS = {"Chosen": GOLD, "Line": RING}
+
+
+def shades() -> dict[str, str]:
+    """The map's colors in small steps, worked out the way Tableau blends them."""
+    parts = [[int(color[i : i + 2], 16) for i in (1, 3, 5)] for color in RAMP]
+    found = {}
+    for shade in range(SHADES):
+        at = (shade + 0.5) / SHADES * (len(parts) - 1)
+        low, share = parts[int(at)], at % 1
+        mix = [a + (b - a) * share for a, b in zip(low, parts[int(at) + 1], strict=True)]
+        found[f"Shade {shade}"] = "#" + "".join(f"{round(c):02x}" for c in mix)
+    return found
+
+
 COLORS = {
     "Radar": {"Look": {"Top 5": "#ee656c", "6 to 10": "#6d9bf2", "Others": "#7483aa", **DOTS}},
     "Field": {"Look": {"Worse on both": CORAL, "Others": PALE, **DOTS}},
     "Months": {"Kind": {"Unusual jump": CORAL, "Usual": PALE}},
     "Problems": {"Band": {"Rarely fixed": CORAL, "Others": BLUE}},
-    "Nation": {"Look": {"Chosen": GOLD, "Others": BLUE}},
+    "States": {"Look": {"Chosen": GOLD, "Above the country": CORAL, "Below": BLUE}},
+    "Map": {"Look": {"Chosen": GOLD, "Others": SHEET, **shades()}},
 }
 # Columns Tableau works out itself, because they depend on what the reader clicked.
 CLICKED = {
@@ -320,11 +388,15 @@ CLICKED = {
         "Name": "IF [Company] = [Parameters].[Company] OR [Band] = 'Worse on both' "
         "THEN [Company] ELSE '' END",
     },
-    "Nation": {"Look": "IF [Product] = [Parameters].[Product] THEN 'Chosen' ELSE 'Others' END"},
+    "States": {"Look": "IF [Product] = [Parameters].[Product] THEN 'Chosen' ELSE [Band] END"},
+    "Map": {
+        "Look": "IF [Shade] <> '' THEN [Shade] ELSEIF [State] = [Parameters].[State] "
+        "THEN 'Chosen' ELSE 'Others' END"
+    },
 }
-TABLES = ("Radar", "Field", "Chosen", "Months", "Problems", "States", "Nation")
+TABLES = ("Radar", "Field", "Chosen", "Months", "Problems", "States", "Map")
 FORMATS = {
-    "Complaints": "n#,##0", "Expected": "n#,##0", "Rate": "n#,##0.0", "Per 100,000": "n#,##0",
+    "Complaints": "n#,##0", "Expected": "n#,##0", "Rate": "n#,##0.0", "Per 100,000": "n#,##0", "Nation": "n#,##0",
     "Change": "p+0%;-0%", "Fixed": "p0%",
     # The two axes of "Who fixes it". The radar never shows its own as numbers.
     "X": "p+0%;-0%", "Y": "p0%",
@@ -418,11 +490,17 @@ class Choice:
         )
 
 
-def choices(bank: str, names: list[str], products: list[str]) -> list[Choice]:
+def choices(bank: str = "", names=(), products=(), state: str = "", states=()) -> list[Choice]:
     return [
-        Choice("Company", "Company", bank, names),
-        Choice("Product", "Product", NO_CREDIT, [NO_CREDIT, *products]),
+        Choice("Company", "Company", bank, list(names)),
+        Choice("Product", "Product", EVERYTHING, [EVERYTHING, *products]),
+        Choice("State", "State", state, list(states)),
     ]
+
+
+def listened_to(clicked: dict[str, str]) -> list[Choice]:
+    """The choices a table's own formulas depend on."""
+    return [c for c in choices() if any(f"[{c.id}]" in x for x in clicked.values())]
 
 
 @dataclass
@@ -455,12 +533,6 @@ def run(
     )
 
 
-def plain(ref: str, size: float, font: str) -> str:
-    """A value with no color of its own, so Tableau keeps it readable on dark and light."""
-    return f'<run fontname="{font}" fontsize="{size}">{escape(f"<{ref}>")}</run>'
-
-
-GAP = "\u2003"  # a wide space: Tableau drops ordinary ones between runs
 BREAK = "<run>Æ\n</run>"
 
 
@@ -576,7 +648,7 @@ class Sheet:
     title: str = ""
     marks: str = ""  # color rules
     axes: str = ""
-    choice: tuple[str, Choice] | None = None  # column that must equal the parameter
+    choice: tuple[tuple[str, Choice], ...] = ()  # columns that must equal a parameter
     keep: tuple[str, list[str]] | None = None  # column and the values to keep
     at_most: tuple[str, int] | None = None
     sorts: list[tuple[str, str, str]] = field(default_factory=list)
@@ -594,18 +666,18 @@ class Sheet:
             refs += ["[" + r for r in shelf.replace("(", "").replace(")", "").replace(" + ", " / ")
                      .replace("[" + t.source, "\0[" + t.source).replace(" / ", "")
                      .split("\0[") if r]  # fmt: skip
-        if self.choice:
-            column, parameter = self.choice
+        for column, parameter in self.choice:
+            chosen = f"chosen_{column.lower()}"
             calcs += (
-                '<column caption="Chosen" datatype="boolean" name="[chosen]" role="dimension" '
-                f'type="nominal"><calculation class="tableau" '
+                f'<column caption="Chosen {column.lower()}" datatype="boolean" name="[{chosen}]" '
+                f'role="dimension" type="nominal"><calculation class="tableau" '
                 f'formula="[{column}] = [Parameters].[{parameter.id}]" /></column>'
             )
-            ref = f"[{t.source}].[none:chosen:nk]"
+            ref = f"[{t.source}].[none:{chosen}:nk]"
             refs.append(ref)
             filters += (
                 f'<filter class="categorical" column="{ref}"><groupfilter function="member" '
-                'level="[none:chosen:nk]" member="true" /></filter>'
+                f'level="[none:{chosen}:nk]" member="true" /></filter>'
             )
             slices += f"<column>{ref}</column>"
         if self.keep:
@@ -649,15 +721,7 @@ class Sheet:
         parameters = depends = ""
         if self.choice or self.listens:
             parameters = '<datasource name="Parameters" />'
-            used = (
-                [self.choice[1]]
-                if self.choice
-                else [
-                    c
-                    for c in choices("", [], [])
-                    if any(f"[{c.id}]" in x for x in t.clicked.values())
-                ]
-            )
+            used = {c.id: c for c in [c for _, c in self.choice] + listened_to(t.clicked)}.values()
             depends = (
                 '<datasource-dependencies datasource="Parameters">'
                 f"{''.join(c.xml(with_members=False) for c in used)}</datasource-dependencies>"
@@ -803,6 +867,9 @@ class Page:
 
 # ---------------------------------------------------------------- the story
 
+# The part of the map that is drawn, in kilometers, in the same shape as its place on the page.
+MAP_WIDTH, MAP_HEIGHT = (-2500, 2380), (-1780, 1600)
+
 TABS = ["The radar", "Who fixes it", "What and where"]
 BAND = 150  # height of the dark band on top
 
@@ -888,25 +955,43 @@ def dots(name, table, color, label, limits, sizes, background, ink, tip, crowded
     )
 
 
-def build(tables: dict[str, Table], f: dict[str, str], names: list[str], products: list[str]):
-    company, product = choices(f["worst"], names, products)
-    radar, field_, chosen = tables["Radar"], tables["Field"], tables["Chosen"]
-    months, problems, states, nation = (
-        tables["Months"],
-        tables["Problems"],
-        tables["States"],
-        tables["Nation"],
+def build(tables: dict[str, Table], f: dict[str, str], lists: dict[str, list[str]]):
+    company, product, state = choices(
+        f["worst"], lists["Chosen"], lists["Products"], f["state"], lists["States"]
     )
+    radar, field_, chosen = tables["Radar"], tables["Field"], tables["Chosen"]
+    months, problems = tables["Months"], tables["Problems"]
+    states, us = tables["States"], tables["Map"]
     shown = {"mark-labels-show": "true", "mark-labels-cull": "false"}
-    middle = {"text-align": "center", "vertical-align": "center"}
-    code = plain(states.dim("Code"), 12, "Tableau Bold")
-    rate = plain(states.num("Per 100,000"), 9, "Tableau Book")
+    letters = text(
+        run(f"<{us.one('Dark name')}>", 9, font="Tableau Semibold"),
+        run(f"<{us.one('Light name')}>", 9, "#ffffff", "Tableau Semibold"),
+    )
+    state_record = text(
+        run(f"<{states.dim('State')}>", 18, font="Tableau Semibold"),
+        BREAK,
+        run(f"<{states.one('Rate')}>", 12, font="Tableau Semibold"),
+        BREAK,
+        run(f"<{states.one('Standing')}>", 11, MUTED),
+        BREAK,
+        run(f"<{states.one('About')}>", 11, MUTED),
+    )
+    state_tip = tooltip(
+        us.dim("State"),
+        ("Per 100,000 people:", us.num("Per 100,000")),
+        ("Complaints:", us.num("Complaints")),
+        ("Change in a year:", us.num("Change")),
+        ("Place:", us.num("Place")),
+    )
+    state_facts = tuple(us.num(c) for c in ("Per 100,000", "Complaints", "Change", "Place"))
     record = text(
         run(f"<{chosen.dim('Company')}>", 20, font="Tableau Semibold"),
         BREAK,
         run(f"<{chosen.one('Place')}>", 12, font="Tableau Semibold"),
         BREAK,
         run(f"<{chosen.one('Rate')}>", 11, MUTED),
+        BREAK,
+        run(f"<{chosen.one('Trend')}>", 11, MUTED),
         BREAK,
         run(f"<{chosen.one('Fixes')}>", 11, MUTED),
     )
@@ -936,13 +1021,13 @@ def build(tables: dict[str, Table], f: dict[str, str], names: list[str], product
                 Pane(
                     "Text",
                     label=chosen.dim("Company"),
-                    more_labels=(chosen.one("Place"), chosen.one("Rate"), chosen.one("Fixes")),
+                    more_labels=tuple(chosen.one(c) for c in ("Place", "Rate", "Trend", "Fixes")),
                     label_style=f"<customized-label>{record}</customized-label>",
                     style=shown,
                     cell={"text-align": "left", "vertical-align": "top"},
                 )
             ],
-            choice=("Company", company),
+            choice=(("Company", company),),
         ),
         Sheet(
             name="Its months",
@@ -964,7 +1049,7 @@ def build(tables: dict[str, Table], f: dict[str, str], names: list[str], product
             ],
             axes=axis(months.num("Complaints"), "rows", show=True)
             + axis(months.step("Month"), "cols", show=True),
-            choice=("Company", company),
+            choice=(("Company", company),),
         ),
         dots(
             "Worse and fixes less",
@@ -999,64 +1084,94 @@ def build(tables: dict[str, Table], f: dict[str, str], names: list[str], product
                 )
             ],
             axes=axis(problems.num("Complaints"), "cols"),
-            choice=("Company", company),
+            choice=(("Company", company),),
             at_most=("Place", 6),
             name_width=150,
             sorts=[(problems.dim("Product"), problems.num("Complaints"), "DESC")],
         ),
         Sheet(
-            name="Across the country",
-            table=nation,
-            rows=nation.dim("Product"),
-            cols=nation.num("Per 100,000"),
+            name="US map",
+            table=us,
+            rows=f"({us.num('Y')} + {us.num('Line Y')})",
+            cols=us.num("X"),
+            panes=[
+                Pane("Polygon", detail=(us.dim("State"), us.dim("Piece"))),
+                Pane(
+                    "Polygon",
+                    color=us.num("Per 100,000"),
+                    detail=(us.dim("State"), us.dim("Piece")),
+                    path=us.step("Path"),
+                    tips=state_facts,
+                    axis_name=us.num("Y"),
+                    tooltip=state_tip,
+                ),
+                Pane(
+                    "Line",
+                    color=us.dim("Look"),
+                    label=us.one("Dark name"),
+                    more_labels=(us.one("Light name"),),
+                    label_style=f"<customized-label>{letters}</customized-label>",
+                    detail=(us.dim("State"), us.dim("Piece")),
+                    path=us.step("Path"),
+                    tips=state_facts,
+                    axis_name=us.num("Line Y"),
+                    style={**shown, "size": "0.15"},
+                    cell={"text-align": "center", "vertical-align": "center"},
+                    tooltip=state_tip,
+                ),
+            ],
+            marks=ramp(us.num("Per 100,000")),
+            axes=axis(us.num("Y"), "rows", *MAP_HEIGHT)
+            + axis(us.num("Line Y"), "rows", *MAP_HEIGHT, dual=True)
+            + axis(us.num("X"), "cols", *MAP_WIDTH),
+            choice=(("Product", product),),
+            listens=True,
+        ),
+        Sheet(
+            name="State record",
+            table=states,
+            rows="",
+            cols="",
+            panes=[
+                Pane(
+                    "Text",
+                    label=states.dim("State"),
+                    more_labels=tuple(states.one(c) for c in ("Rate", "Standing", "About")),
+                    label_style=f"<customized-label>{state_record}</customized-label>",
+                    style=shown,
+                    cell={"text-align": "left", "vertical-align": "top"},
+                )
+            ],
+            choice=(("State", state), ("Product", product)),
+        ),
+        Sheet(
+            name="State problems",
+            table=states,
+            rows=states.dim("Product"),
+            cols=states.num("Per 100,000"),
             panes=[
                 Pane(
                     "Bar",
-                    color=nation.dim("Look"),
-                    label=nation.one("Label"),
-                    tips=(nation.num("Complaints"),),
+                    color=states.dim("Look"),
+                    label=states.one("Label"),
+                    tips=tuple(states.num(c) for c in ("Nation", "Complaints", "Change", "Place")),
                     style={**shown, "size": "1.1"},
                     label_font={"font-size": "10"},
                     tooltip=tooltip(
-                        nation.dim("Product"),
-                        ("Complaints:", nation.num("Complaints")),
-                        ("Per 100,000 people:", nation.num("Per 100,000")),
-                    ),
-                )
-            ],
-            axes=axis(nation.num("Per 100,000"), "cols", 0, 330),
-            listens=True,
-            name_width=196,
-            sorts=[(nation.dim("Product"), nation.num("Complaints"), "DESC")],
-        ),
-        Sheet(
-            name="State tiles",
-            table=states,
-            rows=states.num("Row"),
-            cols=states.num("Column"),
-            panes=[
-                Pane(
-                    "Square",
-                    color=states.num("Per 100,000"),
-                    label=states.dim("Code"),
-                    more_labels=(states.num("Per 100,000"),),
-                    detail=(states.dim("State"),),
-                    label_style=f"<customized-label>{text(code, BREAK, rate)}</customized-label>",
-                    tips=(states.num("Change"), states.num("Place")),
-                    style={**shown, "size": "5.4"},
-                    cell=middle,
-                    tooltip=tooltip(
-                        states.dim("State"),
+                        states.dim("Product"),
                         ("Per 100,000 people:", states.num("Per 100,000")),
+                        ("The whole country:", states.num("Nation")),
+                        ("Complaints:", states.num("Complaints")),
                         ("Change in a year:", states.num("Change")),
-                        ("Place:", states.num("Place")),
+                        ("Place among states:", states.num("Place")),
                     ),
                 )
             ],
-            marks=ramp(states.num("Per 100,000")),
-            axes=axis(states.num("Row"), "rows", -7.6, 0.6)
-            + axis(states.num("Column"), "cols", -0.6, 11.6),
-            choice=("Product", product),
+            axes=axis(states.num("Per 100,000"), "cols"),
+            choice=(("State", state),),
+            listens=True,
+            name_width=154,
+            sorts=[(states.dim("Product"), states.num("Complaints"), "DESC")],
         ),
     ]
 
@@ -1077,7 +1192,9 @@ def build(tables: dict[str, Table], f: dict[str, str], names: list[str], product
         "Radar",
     )
     one.panel(right[0], top, right[1], 158)
-    one.chart("Its record", right[0] + 16, top + 14, right[1] - 32, 136)
+    one.chart("Its record", right[0] + 16, top + 14, 262, 136)
+    # Tableau squeezes a control that overlaps anything, so each has a place of its own.
+    one.control(company, 988, top + 14, 168, 46, "compact")
     card(
         one,
         (right[0], top + 174, right[1], 510),
@@ -1131,27 +1248,30 @@ def build(tables: dict[str, Table], f: dict[str, str], names: list[str], product
         "What and where",
         860,
         f"Per person, {f['state']} files {f['ratio']} times as many as {f['state_low']}",
-        f"{f['state_rate']} per 100,000 people, against {f['state_low_rate']}. {f['state_next']} come next. "
-        "Choose a problem to see where it is reported most.",
+        f"{f['state_rate']} per 100,000 people, against {f['state_low_rate']}. {f['state_next']} come next.",
     )
     card(
         three,
-        (28, top, 452, 584),
-        "What people complain about",
-        "Complaints per 100,000 people, and the change in a year. Click one.",
-        "Across the country",
+        (28, top, 752, 584),
+        "Where complaints come from",
+        "Darker is more complaints per 100,000 people. Click a state.",
+        "US map",
     )
+    three.panel(796, top, 376, 128)
+    three.chart("State record", 812, top + 12, 212, 108)
+    three.control(state, 1028, top + 12, 132, 46, "compact")
     card(
         three,
-        (496, top, 676, 584),
-        "Where",
-        "Every state is drawn the same size. Darker is more complaints per 100,000 people.",
-        "State tiles",
+        (796, top + 144, 376, 440),
+        "Its problems, against the whole country",
+        "Per 100,000 people. Coral is above the country. Click one to recolor the map.",
+        "State problems",
+        head=74,
     )
     end_page(
         three,
         "Counts every company, not only the large banks. Credit reporting is left out, because it "
-        "is far larger than everything else together.",
+        "is far larger than everything else together. Alaska is drawn smaller than its real size.",
         "The radar",
         "Back to the radar",
         f["period"],
@@ -1159,9 +1279,10 @@ def build(tables: dict[str, Table], f: dict[str, str], names: list[str], product
     links = [
         Link("The radar", "Radar", radar.dim("Company"), company),
         Link("Who fixes it", "Worse and fixes less", field_.dim("Company"), company),
-        Link("What and where", "Across the country", nation.dim("Product"), product),
+        Link("What and where", "State problems", states.dim("Product"), product),
+        Link("What and where", "US map", us.dim("State"), state),
     ]
-    return [company, product], sheets, [one, two, three], links
+    return [company, product, state], sheets, [one, two, three], links
 
 
 def datasource_xml(table: Table, types: dict[str, str]) -> str:
@@ -1182,7 +1303,7 @@ def datasource_xml(table: Table, types: dict[str, str]) -> str:
     if color_rules:
         color_rules = f'<style><style-rule element="mark">{color_rules}</style-rule></style>'
     instances = "".join(table.instance_xml(table.dim(c)) for c in table.colors)
-    used = [c for c in choices("", [], []) if any(f"[{c.id}]" in x for x in table.clicked.values())]
+    used = listened_to(table.clicked)
     listens = (
         '<datasource-dependencies datasource="Parameters">'
         f"{''.join(c.xml(with_members=False) for c in used)}</datasource-dependencies>"
@@ -1280,15 +1401,16 @@ def main() -> None:
                 out.execute_command(
                     f'CREATE TABLE "Extract"."Extract" AS (SELECT {columns} FROM external({source}))'
                 )
-        names = [r[0] for r in con.execute('SELECT "Company" FROM "Chosen" ORDER BY 1').fetchall()]
-        products = [
-            r[0]
-            for r in con.execute(
-                f"""SELECT DISTINCT "Product" FROM "States"
-                    WHERE "Product" <> '{NO_CREDIT}' ORDER BY 1"""
-            ).fetchall()
-        ]
-        parameters, sheets, pages, links = build(tables, facts, names, products)
+        lists = {
+            name: [r[0] for r in con.execute(sql).fetchall()]
+            for name, sql in {
+                "Chosen": 'SELECT "Company" FROM "Chosen" ORDER BY 1',
+                "Products": f"""SELECT DISTINCT "Product" FROM "States"
+                                WHERE "Product" <> '{EVERYTHING}' ORDER BY 1""",
+                "States": 'SELECT DISTINCT "State" FROM "States" ORDER BY 1',
+            }.items()
+        }
+        parameters, sheets, pages, links = build(tables, facts, lists)
         website = for_website(con)
         with zipfile.ZipFile(OUTPUT, "w", zipfile.ZIP_DEFLATED) as bundle:
             bundle.writestr(
@@ -1309,8 +1431,13 @@ def main() -> None:
         }
         for p in pages
     ]
+    # What the dashboard should open with, even if it was published after someone clicked around.
+    start = {c.caption: c.value for c in parameters}
     FOR_WEBSITE.write_text(
-        json.dumps({"period": facts["period"], "pages": described_pages, **website}, indent=1)
+        json.dumps(
+            {"period": facts["period"], "start": start, "pages": described_pages, **website},
+            indent=1,
+        )
         + "\n"
     )
     print(f"{OUTPUT.name}: {len(pages)} pages, {len(sheets)} charts")
