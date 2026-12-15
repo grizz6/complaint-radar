@@ -24,7 +24,9 @@ export function App() {
   const route = useRoute();
   const [data, setData] = useState<{ summary: Summary; companies: Companies } | null>(null);
   const [failed, setFailed] = useState(false);
-  const shown = useRef(route.page);
+  // Each dashboard page counts as a page of its own.
+  const here = route.page === "dashboard" ? `dashboard/${route.slug}` : route.page;
+  const shown = useRef(here);
 
   useEffect(() => {
     Promise.all([load<Summary>("summary"), load<Companies>("companies")])
@@ -35,9 +37,9 @@ export function App() {
   // A new page starts at the top. Choosing another company keeps the reader's place.
   useEffect(() => {
     document.title = `${PAGES.find((p) => p.page === route.page)!.name} | Complaint Radar`;
-    if (shown.current !== route.page) window.scrollTo(0, 0);
-    shown.current = route.page;
-  }, [route.page]);
+    if (shown.current !== here) window.scrollTo(0, 0);
+    shown.current = here;
+  }, [route.page, here]);
 
   return (
     <>

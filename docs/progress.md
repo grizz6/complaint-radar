@@ -153,3 +153,6 @@
 - **New look and ask box (2026-12-15):** navy, coral and gold replaced green on both. The dashboard grew from 12 to 19
   charts, each with a line on how to read it. Every page of the website has an ask box, checked with more than 50
   questions on the real data, and it replaces the classifier page.
+- **Deep test (2026-12-15):** 974 questions were checked against the data, and every page at eight screen widths. Fixed:
+  the ask panel losing its title after many questions, an error page when a Tableau page is missing or slow (a picture
+  now stays until the live page is drawn), compare links that repeat a company, and the width on the smallest phones.

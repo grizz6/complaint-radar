@@ -203,6 +203,8 @@ this with `BUCKET` replaced by the data bucket's name (all four lines), and name
 }
 ```
 
+Until the secrets below exist, the daily run stops early and reports nothing to do.
+
 **2. Save four secrets** in the GitHub repository under **Settings**, **Secrets and variables**, **Actions**:
 
 | Secret | Where it comes from |

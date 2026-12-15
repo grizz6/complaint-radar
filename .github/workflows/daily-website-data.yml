@@ -20,16 +20,34 @@ jobs:
     env:
       SITE: https://complaint-radar-site.onrender.com
     steps:
+      - name: Check that the secrets are saved
+        id: setup
+        env:
+          KEY: ${{ secrets.WEBSITE_AWS_ACCESS_KEY_ID }}
+          BUCKET: ${{ secrets.DATA_BUCKET }}
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        # Without them there is nothing to do yet, which is not a failure.
+        run: |
+          if [ -n "$KEY" ] && [ -n "$BUCKET" ] && [ -n "$HOOK" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Daily updates are off until the secrets in docs/aws_setup.md are saved."
+          fi
+
       - uses: actions/checkout@v4
+        if: steps.setup.outputs.ready == 'true'
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@v6
+        if: steps.setup.outputs.ready == 'true'
         with:
           enable-cache: true
       - name: Install Python and dependencies
+        if: steps.setup.outputs.ready == 'true'
         run: uv sync --locked --no-dev
 
       - name: Read the four result files from AWS
+        if: steps.setup.outputs.ready == 'true'
         env:
           # This key can read these four files and nothing else (docs/aws_setup.md).
           AWS_ACCESS_KEY_ID: ${{ secrets.WEBSITE_AWS_ACCESS_KEY_ID }}
@@ -45,9 +63,11 @@ jobs:
           done
 
       - name: Build the website's data files
+        if: steps.setup.outputs.ready == 'true'
         run: uv run --no-sync complaint-radar website-data --source results
 
       - name: Compare with the live website
+        if: steps.setup.outputs.ready == 'true'
         id: compare
         # Checking the site itself, not the release, means a failed publish is retried tomorrow.
         run: |

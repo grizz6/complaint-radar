@@ -23,7 +23,8 @@ const EXAMPLE = ["JPMorgan Chase", "Capital One"];
 
 export function ComparePage({ summary, companies, slugs }: Props) {
   const names = companyNames(summary);
-  const asked = slugs.flatMap((slug) => names.find((n) => slugOf(n) === slug) ?? []);
+  // An address can name a company twice. It is still compared once.
+  const asked = [...new Set(slugs)].flatMap((slug) => names.find((n) => slugOf(n) === slug) ?? []);
   const chosen = asked.length > 0 ? asked : EXAMPLE.filter((n) => names.includes(n));
 
   function choose(position: number, name: string) {

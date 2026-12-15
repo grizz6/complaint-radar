@@ -510,8 +510,9 @@ nav a[aria-current] {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   width: min(27rem, calc(100vw - 2rem));
-  height: min(38rem, calc(100vh - 2.5rem));
-  overflow: hidden;
+  height: min(38rem, calc(100dvh - 2.5rem));
+  /* Clip, not hidden: a hidden box can still be scrolled by the browser, which lost the title. */
+  overflow: clip;
   border-radius: 0.75rem;
   background: var(--sheet);
   box-shadow: 0 16px 50px rgb(16 27 59 / 0.35);
@@ -542,6 +543,7 @@ nav a[aria-current] {
 }
 
 .turns {
+  position: relative;
   margin: 0;
   padding: 1.1rem;
   overflow-y: auto;
@@ -648,13 +650,12 @@ nav a[aria-current] {
   text-decoration: underline;
 }
 
-/* The dashboard is 1,200 pixels wide, a little more than the text column. Its own menu bar, the
-   top 54 pixels, stays out of sight because the links above do the same job. */
+/* The dashboard is 1,200 pixels wide, a little more than the text column. */
 .viz {
+  position: relative;
   width: 1200px;
   margin-left: calc(50% - 600px);
   overflow: hidden;
-  background: top / 1200px no-repeat;
 }
 
 .viz iframe {
@@ -662,6 +663,42 @@ nav a[aria-current] {
   width: 100%;
   margin-top: -54px;
   border: 0;
+}
+
+/* The picture lies on top until the live page is ready. The live page must not be hidden in any
+   other way: browsers put off drawing a frame nobody can see, so it would appear blank. */
+.viz img {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  transition: opacity 300ms;
+}
+
+.viz.live img {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.viz-end {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 1.25rem;
+}
+
+.viz-end p {
+  max-width: 78ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.viz-state {
+  margin: 0 0 0.75rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
 }
 
 .dashboard figure {
@@ -1192,7 +1229,8 @@ textarea {
 }
 
 footer {
-  padding-block: 2rem 3rem;
+  /* Room for the ask button, so it never covers the last line. */
+  padding-block: 2rem 5.5rem;
   border-top: 1px solid var(--rule);
   font-size: 0.9375rem;
 }
@@ -1269,7 +1307,7 @@ footer p {
     right: 0;
     bottom: 0;
     width: 100vw;
-    height: min(85vh, 40rem);
+    height: min(85dvh, 40rem);
     border-radius: 0.75rem 0.75rem 0 0;
   }
 
@@ -1344,6 +1382,27 @@ footer p {
 
   .bars .rank {
     width: 5.2rem;
+  }
+}
+
+/* The smallest phones keep every number and drop the bars beside them. */
+@media (max-width: 22rem) {
+  .ranking,
+  .ranking thead th {
+    font-size: 0.8125rem;
+  }
+
+  .ranking :is(thead, tbody) :is(th, td) {
+    width: auto;
+    padding-inline: 0.2rem;
+  }
+
+  .ranking .measure {
+    display: block;
+  }
+
+  .ranking .bar {
+    display: none;
   }
 }
 

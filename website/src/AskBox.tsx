@@ -5,7 +5,12 @@ import { findProduct, MAX_CHARACTERS, type Guess } from "./classifier";
 import { companyNames, type Companies, type Summary } from "./data";
 import { slugOf, type Route } from "./routes";
 
+// A long talk keeps its latest part, so the panel stays quick.
+const MEMORY = 39;
+let nextId = 0;
+
 interface Turn {
+  id: number;
   question: string;
   answer: Answer;
 }
@@ -57,7 +62,8 @@ export function AskBox({ route, summary, companies }: Props) {
   const [subject, setSubject] = useState<string[]>([]);
   const input = useRef<HTMLTextAreaElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
-  const last = useRef<HTMLLIElement>(null);
+  const list = useRef<HTMLOListElement>(null);
+  const topic = useRef("");
 
   const names = onPage(route, summary);
   const ideas = suggestions(route, names);
@@ -66,19 +72,26 @@ export function AskBox({ route, summary, companies }: Props) {
   useEffect(() => setSubject([]), [here]);
 
   useEffect(() => {
-    last.current?.scrollIntoView?.({ block: "start", behavior: "smooth" });
-  }, [turns]);
+    // Only the list moves, so the newest question sits at its top and the page stays still.
+    const newest = list.current?.lastElementChild as HTMLElement | null;
+    if (list.current && newest) list.current.scrollTop = newest.offsetTop - 12;
+  }, [turns, open]);
 
   function ask(question: string) {
     const trimmed = question.trim();
     if (!trimmed) return;
-    const facts: Facts = { summary, companies, about: subject.length > 0 ? subject : names };
+    const facts: Facts = {
+      summary,
+      companies, about: subject.length > 0 ? subject : names,
+      before: topic.current,
+    };
     const reply = answer(trimmed, facts);
     const named = companyNames(summary).filter((name) =>
       reply.links?.some((link) => link.href.split("/").includes(slugOf(name))),
     );
     if (named.length > 0) setSubject(named);
-    setTurns((before) => [...before, { question: trimmed, answer: reply }]);
+    topic.current = reply.topic ?? "";
+    setTurns((before) => [...before.slice(-MEMORY), { id: nextId++, question: trimmed, answer: reply }]);
     setText("");
     setOpen(true);
   }
@@ -135,7 +148,16 @@ export function AskBox({ route, summary, companies }: Props) {
               Close
             </button>
           </header>
-          <ol className="turns" aria-live="polite">
+          <ol
+            className="turns"
+            aria-live="polite"
+            ref={list}
+            onClick={(event) => {
+              // On a phone the panel covers the page a link leads to, so it steps aside.
+              const link = (event.target as HTMLElement).closest("a");
+              if (link && window.matchMedia?.("(max-width: 36rem)").matches) setOpen(false);
+            }}
+          >
             {turns.length === 0 && (
               <li>
                 <p>Answers come only from the numbers on this site. Try one of these:</p>
@@ -143,7 +165,7 @@ export function AskBox({ route, summary, companies }: Props) {
               </li>
             )}
             {turns.map((turn, i) => (
-              <li key={i} ref={i === turns.length - 1 ? last : undefined}>
+              <li key={turn.id}>
                 <p className="question">{turn.question}</p>
                 <Reply turn={turn} onAsk={ask} latest={i === turns.length - 1} />
               </li>
@@ -162,12 +184,13 @@ export function AskBox({ route, summary, companies }: Props) {
               value={text}
               onChange={(event) => setText(event.target.value)}
               onKeyDown={(event) => {
-                if (event.key !== "Enter" || event.shiftKey) return;
+                // Enter also confirms a word in some languages' keyboards. That is not a question yet.
+                if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
                 event.preventDefault();
                 ask(text);
               }}
             />
-            <button type="submit" className="action">
+            <button type="submit" className="action" disabled={!text.trim()}>
               Ask
             </button>
           </form>
