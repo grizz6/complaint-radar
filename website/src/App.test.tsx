@@ -1,9 +1,12 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { App } from "./App";
-import { ClassifyPage } from "./ClassifyPage";
+import bearings from "./bearings.json";
+import { answer, readsLikeComplaint } from "./ask";
+import { AskBox } from "./AskBox";
 import { CompanyPage } from "./CompanyPage";
 import { ComparePage } from "./ComparePage";
+import { DashboardPage } from "./DashboardPage";
 import { change, ordinal, rate, share, type Companies, type Ranking, type Summary } from "./data";
 import { findings } from "./findings";
 import { Home } from "./Home";
@@ -67,21 +70,48 @@ const companies: Companies = {
 };
 
 function order(): (string | null)[] {
-  const [, body] = within(screen.getByRole("table")).getAllByRole("rowgroup");
+  const [, body] = within(document.querySelector<HTMLElement>(".ranking")!).getAllByRole("rowgroup");
   return within(body!)
     .getAllByRole("button")
     .map((button) => button.textContent);
 }
 
 test("switching to size rearranges the ranking", () => {
-  render(<Home summary={summary} />);
+  render(<Home summary={summary} companies={companies} />);
   expect(order()).toEqual(["Giant Bank", "Steady Bank", "Small Bank"]);
   fireEvent.click(screen.getByLabelText("For its size"));
   expect(order()).toEqual(["Small Bank", "Steady Bank", "Giant Bank"]);
 });
 
+test("on the radar, a higher place is closer to the center", () => {
+  const { container } = render(<Home summary={summary} companies={companies} />);
+  const far = (name: string) => {
+    const blip = container.querySelector<SVGGElement>(`.blip[data-company="${name}"]`)!;
+    return Math.hypot(...blip.style.transform.match(/-?\d+/g)!.map(Number));
+  };
+  expect(far("Giant Bank")).toBeLessThan(far("Small Bank"));
+  fireEvent.click(screen.getByLabelText("For its size"));
+  expect(far("Small Bank")).toBeLessThan(far("Giant Bank"));
+});
+
+test("every ranked company has its own direction on the radar", () => {
+  const angles = Object.values(bearings);
+  expect(new Set(angles).size).toBe(angles.length);
+});
+
+test("a chapter on the home page opens the matching dashboard page", () => {
+  render(<Home summary={summary} companies={companies} />);
+  const link = screen.getByRole("link", { name: "Explore the states by product" });
+  expect(link.getAttribute("href")).toBe("#/dashboard/where");
+  cleanup();
+  render(<DashboardPage slug="where" />);
+  expect(screen.getByRole("link", { name: "Where" }).getAttribute("aria-current")).toBe("page");
+  const open = screen.getByRole("link", { name: "Open this page in Tableau" });
+  expect(open.getAttribute("href")).toMatch(/^https:\/\/public\.tableau\.com\/views\/.+\/Where$/);
+});
+
 test("following a company shows both of its places", () => {
-  render(<Home summary={summary} />);
+  render(<Home summary={summary} companies={companies} />);
   fireEvent.click(screen.getByRole("button", { name: "Small Bank" }));
   const panel = screen.getByRole("heading", { name: "Small Bank" }).parentElement!;
   expect(panel.textContent).toContain("3rd by count, 1st for its size, out of 3");
@@ -89,7 +119,7 @@ test("following a company shows both of its places", () => {
 });
 
 test("companies without a rank are listed with the reason", () => {
-  render(<Home summary={summary} />);
+  render(<Home summary={summary} companies={companies} />);
   expect(order()).not.toContain("Odd Bank");
   expect(screen.getByText("Too few complaints", { exact: false })).toBeTruthy();
 });
@@ -99,6 +129,7 @@ test("findings come from the numbers", () => {
   expect(rising!.title).toBe("Complaint rates rose for 2 of 3 banks");
   expect(rising!.text).toContain("Small Bank rose fastest: 500 complaints became 1,000");
   expect(replies!.text).toContain("1 of 2 companies");
+  expect(replies!.text).toContain("Giant Bank closed 20% with money or another fix");
 });
 
 test("a failed download explains what to do", async () => {
@@ -181,58 +212,130 @@ test("the chart axis uses round numbers and always reaches the highest month", (
   expect(ticks(0)).toEqual([0, 1]);
 });
 
-const COMPLAINT = "My servicer raised my payment because of an escrow shortage.";
+const COMPLAINT = "My servicer raised my payment because of an escrow shortage and will not explain it.";
+const real: Summary = {
+  ...summary,
+  rankings: [
+    row("JPMorgan Chase", 9000, 3000, { rate_change_pct: 10 }),
+    row("Capital One", 8000, 100, { rate_change_pct: -8 }),
+    row("Bank of America", 5000, 2000, { rate_change_pct: 38 }),
+    row("Nelnet", 600, 1, { rank: null, not_ranked_reason: "Its bank is a small side business" }),
+  ],
+  responses: [
+    { company: "JPMorgan Chase", closed_complaints: 9000, on_time_pct: 99.9, relief_pct: 15 },
+    { company: "Capital One", closed_complaints: 8000, on_time_pct: 96, relief_pct: 40 },
+  ],
+};
+const records: Companies = {
+  "JPMorgan Chase": companies["Giant Bank"]!,
+  Nelnet: { history: [], products: [{ product: "Student loan", complaints: 600 }] },
+};
+const reply = (question: string, about: string[] = []) =>
+  answer(question, { summary: real, companies: records, about });
 
-function submit(text: string) {
-  render(<ClassifyPage />);
-  fireEvent.change(screen.getByLabelText("Complaint"), { target: { value: text } });
-  fireEvent.click(screen.getByRole("button", { name: "Find the product" }));
+test("a question about one company uses its nickname and its numbers", () => {
+  expect(reply("How is Chase doing?").text).toContain(
+    "JPMorgan Chase drew 9,000 complaints in 12 months. That is 1st by count but 2nd of 3",
+  );
+  expect(reply("is bofa getting worse").text).toContain("Yes, it drew more complaints");
+  expect(reply("Is Capital One getting worse?").text).toContain("No, it drew fewer complaints");
+  expect(reply("How often does Chase give money back?").text).toContain("closed 15%");
+  expect(reply("Did Chase have unusual jumps?").rows).toEqual([
+    { name: "February 2026", value: 400, label: "400 (expected 100)" },
+  ]);
+});
+
+test("it and they point to the company on the page", () => {
+  expect(reply("Is it getting worse?", ["Bank of America"]).text).toContain("Bank of America");
+  expect(reply("Who is highest for its size?", ["Bank of America"]).rows![0]!.name).toBe(
+    "Capital One",
+  );
+});
+
+test("best and worst follow the meaning of the question", () => {
+  expect(reply("Who is the worst for its size?").rows![0]!.name).toBe("Capital One");
+  expect(reply("Who has the fewest complaints for its size?").rows![0]!.name).toBe(
+    "Bank of America",
+  );
+  expect(reply("Who gives money back most often?").rows![0]!.name).toBe("Capital One");
+  expect(reply("Who gives money back least often?").rows![0]!.name).toBe("JPMorgan Chase");
+});
+
+test("comparing names both and says which is higher", () => {
+  const { text, links } = reply("Compare Chase and Cap One");
+  expect(text).toContain("Capital One draws more complaints for its size");
+  expect(links![0]!.href).toBe("#/compare/jpmorgan-chase/capital-one");
+});
+
+test("states are answered, and a small word is not read as a state", () => {
+  expect(reply("How does Georgia compare?").text).toContain("per 100,000 people, 1st of 52");
+  expect(reply("who is best in this or that").text).not.toContain("Oregon");
+});
+
+test("a company without a rank says why", () => {
+  expect(reply("Tell me about Nelnet").text).toContain("its bank is a small side business");
+});
+
+test("advice and unknown questions are declined, with something useful instead", () => {
+  expect(reply("Which bank should I choose?").text).toContain("I can't recommend a bank");
+  const lost = reply("What is the weather tomorrow?");
+  expect(lost.text).toContain("I can't answer that from this data");
+  expect(lost.next!.length).toBeGreaterThan(0);
+});
+
+test("a merged name says where it is counted", () => {
+  expect(reply("is discover bad?").text).toContain("Discover is counted with Capital One");
+});
+
+test("asking if a named bank is safe gives its record, not a verdict", () => {
+  const { text } = reply("Is Chase safe?");
+  expect(text).toContain("can't tell you whether a company is safe");
+  expect(text).toContain("9,000 complaints");
+});
+
+test("a pasted complaint is told apart from a question", () => {
+  expect(readsLikeComplaint(COMPLAINT)).toBe(true);
+  expect(readsLikeComplaint("Which bank should I use for my mortgage if I want fewer problems?")).toBe(
+    false,
+  );
+});
+
+function openBox(question: string) {
+  render(<AskBox route={{ page: "home" }} summary={real} companies={records} />);
+  fireEvent.click(screen.getByRole("button", { name: "Ask a question" }));
+  fireEvent.change(screen.getByLabelText("Your question"), { target: { value: question } });
+  fireEvent.click(screen.getByRole("button", { name: "Ask" }));
 }
 
-test("the classifier shows its answer, how sure it is and its clues", async () => {
-  const ask = vi.fn(async (_url: string, _options: RequestInit) =>
-    Response.json({
-      guesses: [
-        { product: "Mortgage", chance: 0.93 },
-        { product: "Credit reporting or other personal consumer reports", chance: 0.05 },
-        { product: "Student loan", chance: 0.004 },
-      ],
-      clues: ["escrow", "servicer"],
-    }),
+test("the ask box answers, and remembers the company for the next question", () => {
+  openBox("How is Chase doing?");
+  expect(screen.getByRole("dialog").textContent).toContain("9,000 complaints in 12 months");
+  fireEvent.change(screen.getByLabelText("Your question"), {
+    target: { value: "How often do they give money back?" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+  expect(screen.getByRole("dialog").textContent).toContain("JPMorgan Chase closed 15%");
+});
+
+test("a complaint is sent only after the visitor agrees", async () => {
+  const send = vi.fn(async (_url: string, _options: RequestInit) =>
+    Response.json({ guesses: [{ product: "Mortgage", chance: 0.93 }], clues: ["escrow"] }),
   );
-  vi.stubGlobal("fetch", ask);
-  submit(COMPLAINT);
-  expect(await screen.findByRole("heading", { name: "Mortgage" })).toBeTruthy();
-  const text = screen.getByRole("main").textContent!;
-  expect(text).toContain("It is 93% sure. In testing, it was right about 95% of the time");
-  expect(text).toContain("Credit reporting5%");
-  expect(text).toContain("<1%");
-  expect(screen.getByText("escrow")).toBeTruthy();
+  vi.stubGlobal("fetch", send);
+  openBox(COMPLAINT);
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Find its product" }));
+  expect(await screen.findByText("Mortgage")).toBeTruthy();
+  expect(screen.getByRole("dialog").textContent).toContain("93% sure");
   // The text travels in the body, never in the address, where servers would log it.
-  const [url, options] = ask.mock.calls.at(-1)!;
+  const [url, options] = send.mock.calls[0]!;
   expect(url.endsWith("/classify")).toBe(true);
   expect(JSON.parse(options.body as string)).toEqual({ text: COMPLAINT });
 });
 
-test("an unsure answer is left to a person", async () => {
-  vi.stubGlobal("fetch", async () =>
-    Response.json({ guesses: [{ product: "Debt collection", chance: 0.41 }], clues: [] }),
-  );
-  submit(COMPLAINT);
-  expect(await screen.findByText(/so a person should decide/)).toBeTruthy();
-});
-
-test("a very short complaint is not sent", () => {
-  const ask = vi.fn(async (_url: string) => Response.json({ status: "ready" }));
-  vi.stubGlobal("fetch", ask);
-  submit("Bad bank");
-  expect(screen.getByText(/Write at least a sentence/)).toBeTruthy();
-  // Opening the page wakes the server, but the text itself stays here.
-  expect(ask.mock.calls.map(([url]) => new URL(url).pathname)).toEqual(["/health"]);
-});
-
-test("a service that does not answer says what to do", async () => {
+test("a classifier that does not answer says what to do", async () => {
   vi.stubGlobal("fetch", () => Promise.reject(new TypeError("Failed to fetch")));
-  submit(COMPLAINT);
+  openBox(COMPLAINT);
+  fireEvent.click(screen.getByRole("button", { name: "Find its product" }));
   expect(await screen.findByText(/Wait a minute, then try again/)).toBeTruthy();
 });

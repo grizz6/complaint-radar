@@ -8,13 +8,14 @@ the most customers. Complaint Radar joins the CFPB Consumer Complaint Database t
 (FDIC deposits and assets, HMDA mortgage volume) and to state population, so companies and regions can be
 compared fairly.
 
-## Dashboard
+## See it
 
-[![Company ranking page of the Complaint Radar dashboard](docs/images/dashboard.png)](https://public.tableau.com/app/profile/grishma.gajurel2394/viz/ComplaintRadar_17972048001850/Companyranking)
+[![The radar page of the dashboard: companies closer to the center have more complaints for their size](docs/images/dashboard.png)](https://complaint-radar-site.onrender.com)
 
-**[Open the live dashboard on Tableau Public](https://public.tableau.com/app/profile/grishma.gajurel2394/viz/ComplaintRadar_17972048001850/Companyranking)**. Capital One receives the most complaints of any ranked
-company, but is only fifth once deposits are taken into account. The [dashboard guide](docs/dashboard.md) explains
-every chart and where it can mislead.
+**[Open the website](https://complaint-radar-site.onrender.com)** or the
+**[five-page Tableau dashboard](https://public.tableau.com/views/ComplaintRadar_17972048001850/Theradar)**. JPMorgan
+Chase receives the second most complaints of any ranked company, but falls to 20th of 23 once deposits are taken into
+account. The [dashboard guide](docs/dashboard.md) explains every chart and where it can mislead.
 
 ## Status
 
@@ -23,10 +24,10 @@ every chart and where it can mislead.
 | 0 | Five data sources acquired, validated and profiled | Done |
 | 1 | Daily pipeline on AWS (S3, Lambda, Glue, Athena) with cost and failure alerts | Live |
 | 2 | Tested SQL models in dbt: clean tables, company matching, size-adjusted results | Live, rebuilt daily |
-| 3 | Tableau dashboard | [Live](https://public.tableau.com/app/profile/grishma.gajurel2394/viz/ComplaintRadar_17972048001850/Companyranking) |
+| 3 | Tableau dashboard | [Live](https://public.tableau.com/views/ComplaintRadar_17972048001850/Theradar) |
 | 4 | [Complaint classifier](docs/classifier.md) and [unusual jumps in complaints](docs/jumps.md) per company | Done |
 | 5 | [Statistical study](docs/form_change.md): did the new complaint form in August 2023 shift the numbers? | Done |
-| 6 | Public website with bank lookup and a live classifier demo | [Live](https://complaint-radar-site.onrender.com); daily data updates still to come |
+| 6 | Public website with bank lookup, an ask box and a live classifier | [Live](https://complaint-radar-site.onrender.com); daily data updates still to come |
 
 Details: [progress](docs/progress.md), [architecture](docs/architecture.md),
 [decisions](docs/decisions.md), [data profile](docs/data_profile.md),
@@ -71,7 +72,7 @@ uv run complaint-radar website-data
 cd website && npm ci && npm run dev
 ```
 
-The classifier page also needs the trained model (see the [classifier report](docs/classifier.md#reproducing-it)) and its
+Reading a pasted complaint in the ask box also needs the trained model (see the [classifier report](docs/classifier.md#reproducing-it)) and its
 service, in a second terminal:
 
 ```bash
@@ -89,7 +90,7 @@ Data files are never committed. Tests that need the local samples skip when they
 | `data/` | Local data, never uploaded except small Parquet samples and the provenance record |
 | `infra/` | AWS infrastructure as code (CDK, Python), starting with the cost alarms |
 | `dbt/` | SQL models and their tests, with their own Python environment |
-| `dashboards/` | Turns the result tables into Tableau data files |
+| `dashboards/` | Builds the five-page Tableau dashboard from the result tables |
 | `website/` | The public website (React), with its own packages |
 | `api/` | The classifier service behind the website (FastAPI), with its own environment |
 | `render.yaml` | Setup of the website and the free server that runs the classifier service, both on Render |

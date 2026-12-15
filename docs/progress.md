@@ -147,3 +147,9 @@
 - **Online (2026-12-15):** the model and data files are a GitHub release, the classifier runs on Render's free plan,
   and the website moved from GitHub Pages to Render (complaint-radar-site.onrender.com, because
   complaint-radar.onrender.com belongs to another app) so both parts live in one place.
+- **One story (2026-12-15):** the dashboard was rebuilt as five linked pages around a radar, where distance from the
+  center is a company's place. The website opens on the same radar, its sections lead into the matching dashboard pages,
+  and its links to the code were removed.
+- **New look and ask box (2026-12-15):** navy, coral and gold replaced green on both. The dashboard grew from 12 to 19
+  charts, each with a line on how to read it. Every page of the website has an ask box, checked with more than 50
+  questions on the real data, and it replaces the classifier page.
