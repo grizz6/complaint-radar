@@ -10,12 +10,14 @@ Each page has one main chart. Clicking a mark in it changes everything beside it
 
 | Page | Its point | Click | What follows |
 |---|---|---|---|
-| The radar | JPMorgan Chase is 2nd by count and 20th for its size. Bread Financial is 8th and 1st | A bank | Its places, rate, fixes and months |
-| Who fixes it | Synchrony, Barclays US, PNC, USAA and M&T Bank rise faster than the middle bank and fix less | A bank | What its customers report, and how often each problem is fixed |
-| What and where | Georgia files 392 complaints per 100,000 people, six times the rate in Vermont | A state or a problem | The state's problems against the whole country, and the colors of the map |
+| The radar | JPMorgan Chase is 2nd by count and 20th for its size. Bread Financial is 8th and 1st | A bank, or a button that weighs banks by deposits or by card lending | Every bank's place, and the chosen bank's rate, fixes and months |
+| Who fixes it | Synchrony, Barclays US, PNC, USAA and M&T Bank rise faster than the middle bank and fix less | A bank or a problem | What its customers report, and how often every bank fixes that problem |
+| What and where | Georgia files 392 complaints per 100,000 people, six times the rate in Vermont | A state, a problem, or a button that shows the yearly change | The state's problems against the whole country, and the colors of the map |
 
 ## How the pieces connect
 
+- **The yardstick matters.** By deposits, Synchrony is 2nd and Goldman Sachs 15th. Weigh credit card complaints by the card
+  loans each bank holds, and Synchrony is 7th of 19 and Goldman Sachs 3rd.
 - **More complaints does not mean fewer fixes.** Across the 23 ranked banks, the two are almost unrelated (rank
   correlation -0.12). Bread Financial is highest for its size, yet fixes 39%, well above the middle bank's 21%.
 - **The kind of problem matters more.** These companies fixed 28% of credit card complaints, 7% of mortgage complaints
@@ -27,10 +29,11 @@ Each page has one main chart. Clicking a mark in it changes everything beside it
 | Chart | Calculation | Keep in mind |
 |---|---|---|
 | Radar | Distance from the center is the place by complaints per $1 billion in deposits | Direction has no meaning. Card lenders hold few deposits for their number of customers, so they sit near the center |
+| Radar, by card lending | Credit card complaints in 12 months per $1 billion in card loans the bank holds (FDIC, latest quarter) | Banks with fewer than 100 card complaints are left out, so 19 are placed. Two banks are turned a little so names do not overlap |
 | Who fixes it | Change in that rate in a year, against the share of closed complaints that ended with money or another fix | The lines are the middle bank, so some banks are always on the wrong side of each. A name is left out where dots crowd |
 | Its problems | Complaints in 12 months, and the share fixed | Problems with fewer than 20 complaints are left out |
 | Its months | Complaints each month, without credit reporting | [Unusual jumps](jumps.md) can follow news coverage or a shared letter |
-| The map | Complaints about every company / population x 100,000 | A high rate can mean more problems, or more people who know where to complain. Each problem has its own color scale, so shades cannot be compared between problems |
+| The map | Complaints about every company / population x 100,000 | A high rate can mean more problems, or more people who know where to complain. Each problem has its own color scale, so shades cannot be compared between problems. Yearly changes are drawn as if they stop at -50% and +100%; point at a state for the real figure |
 | Its problems, by state | The same rate for one state, against the whole country's | Coral is any rate above the country's, even a small difference |
 
 A complaint is one customer's account, not proof of wrongdoing. The CFPB records whether a reply was on time, not how
@@ -40,7 +43,7 @@ many days it took. The dashboard is a snapshot until it is published again.
 
 An earlier version had 19 charts on five pages, and they did not react to each other.
 [Tableau's guidance](https://help.tableau.com/current/pro/desktop/en-us/dashboards_best_practices.htm) is two or three
-views on a dashboard, so this one has eight in all, counting the two short records in words.
+views on a dashboard, so each page here has one main chart on a dark stage and at most three smaller pieces beside it.
 
 ## The map
 
@@ -54,6 +57,7 @@ Copy the five `mart_*` result tables from the bucket's `processed/` folder into 
 `state_outlines` file listed in `sources.yaml` into `data/raw/census/`. Then run:
 
 ```bash
+uv run complaint-radar card-balances
 uv run dashboards/build_dashboard.py
 ```
 

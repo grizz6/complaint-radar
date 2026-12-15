@@ -70,6 +70,8 @@
 | 2026-12-14 | Phase 5 studies the August 2023 form change instead of a 2026 one | The 2026 update added one issue, "Debanking"; August 2023 retired three product names and moved several options |
 | 2026-12-14 | Study rules were committed before estimating, and every jump is compared with 44 fake dates | It prevents choosing the rule that gives the nicest result, and standard error ranges proved too narrow |
 | 2026-12-14 | The website is static pages with small data files; only the classifier will need a server | Pages stay online and fast for free, and a sleeping free server delays only the classifier page |
+| 2026-12-15 | Card complaints can be weighed by card loans (FDIC field LNCRCD) as well as deposits | Deposits made card lenders look worse than they are. The figure is part of the dashboard build, not the daily AWS job, so it changes only when the dashboard is rebuilt |
+| 2026-12-15 | Dark green, teal, coral and gold replace blue and white | Griz found blue and white generic. The colors were checked for contrast and color blindness |
 | 2026-12-15 | The map draws real state outlines as shapes inside the workbook, not on Tableau's own map | Tableau's map puts Alaska and Hawaii far away and shrinks the rest. Shapes allow the usual insets and an equal-area projection |
 | 2026-12-15 | The website shows the dashboard with Tableau's embedding library instead of a plain frame | It loads once, changes page inside itself, passes the chosen bank both ways and fits narrower windows |
 | 2026-12-15 | The dashboard has three pages and a few charts, and a click in the main chart moves the others | Griz found 19 charts cluttered and unconnected. Tableau advises two or three views on a dashboard |
