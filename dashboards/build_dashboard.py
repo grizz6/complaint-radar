@@ -218,7 +218,7 @@ def spoken(change: str) -> str:
     return f"""CASE WHEN {change} IS NULL THEN 'new this year'
         WHEN abs({change}) < 0.005 THEN 'no change in a year'
         ELSE format('{{}} {{:.0f}}% in a year', CASE WHEN {change} > 0 THEN 'up' ELSE 'down' END,
-                    round(abs({change}) * 100)) END"""
+                    round(round(abs({change}) * 100, 6))) END"""  # 28.5 becomes 29, as on the website
 
 
 # A name is drawn inside its state only where this much room (in kilometers) surrounds it.
@@ -544,7 +544,12 @@ def tooltip(title: str, *lines: tuple[str, str]) -> str:
     parts = [run(f"<{title}>", 12, font="Tableau Semibold")]
     for label, ref in lines:
         parts += [BREAK, run(f"{label} ", 10, MUTED), run(f"<{ref}>", 10, font="Tableau Semibold")]
-    return f"<customized-tooltip>{text(*parts)}</customized-tooltip>"
+    return f'<customized-tooltip show-buttons="false">{text(*parts)}</customized-tooltip>'
+
+
+def hint(words: str) -> str:
+    """What a guide line says, instead of the numbers it is drawn from."""
+    return f'<customized-tooltip show-buttons="false">{text(run(words, 10, MUTED))}</customized-tooltip>'
 
 
 def palette(ref: str, colors: dict[str, str]) -> str:
@@ -930,6 +935,7 @@ def dots(name, table, color, label, limits, sizes, background, ink, tip, crowded
                 path=table.step("Path"),
                 axis_name=table.num("Line Y"),
                 style={"mark-color": color, "size": "0.35"},
+                tooltip=hint("Click a dot to choose a bank."),
             ),
             Pane(
                 "Circle",

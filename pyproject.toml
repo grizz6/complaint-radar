@@ -22,7 +22,11 @@ dependencies = [
 complaint-radar = "complaint_radar.cli:app"
 
 [dependency-groups]
-dev = ["pytest>=8.3", "ruff>=0.9"]
+dev = [
+    "pyshp>=3",
+    "pytest>=8.3",
+    "ruff>=0.9",
+]
 infra = ["aws-cdk-lib>=2.279"]
 ml = [
     "matplotlib>=3.11.2",
