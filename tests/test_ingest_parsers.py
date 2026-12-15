@@ -6,7 +6,7 @@ from complaint_radar.complaints_sql import snake_case
 from complaint_radar.ingest.cfpb_complaints import csv_to_parquet
 from complaint_radar.ingest.cfpb_narratives import export_number
 from complaint_radar.ingest.common import find_links
-from complaint_radar.ingest.fdic import quarter_ends
+from complaint_radar.ingest.fdic import card_balances, quarter_ends
 from complaint_radar.ingest.hmda import summarize_aggregations
 
 RAW_HEADER = (
@@ -96,3 +96,10 @@ def test_redact_removes_api_key() -> None:
 
     url = "https://api.census.gov/data/2024/acs/acs5?get=NAME&key=abc123"
     assert "abc123" not in redact(f"HTTP 500 for {url}", "abc123")
+
+
+def test_card_balances_are_in_dollars_with_real_dates() -> None:
+    rows = [{"CERT": "27314", "REPDTE": "20260930", "LNCRCD": 92215000, "ID": "27314_20260930"}]
+    frame = card_balances(rows)
+    assert frame.columns == ["cert", "quarter", "card_balances"]
+    assert frame.row(0) == (27314, date(2026, 9, 30), 92_215_000_000.0)

@@ -65,6 +65,14 @@ def fetch(source: SourceOpt = None, all_sources: AllOpt = False) -> None:
 
 
 @app.command()
+def card_balances() -> None:
+    """Download the credit card loans each bank holds, for the dashboard."""
+    from complaint_radar.ingest.fdic import fetch_card_balances
+
+    fetch_card_balances()
+
+
+@app.command()
 def validate(source: SourceOpt = None, all_sources: AllOpt = False) -> None:
     """Run the validation checks for a source."""
     from complaint_radar.validate import checks
