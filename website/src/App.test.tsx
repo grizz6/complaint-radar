@@ -1,9 +1,11 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { App } from "./App";
+import bearings from "./bearings.json";
 import { ClassifyPage } from "./ClassifyPage";
 import { CompanyPage } from "./CompanyPage";
 import { ComparePage } from "./ComparePage";
+import { DashboardPage } from "./DashboardPage";
 import { change, ordinal, rate, share, type Companies, type Ranking, type Summary } from "./data";
 import { findings } from "./findings";
 import { Home } from "./Home";
@@ -80,6 +82,33 @@ test("switching to size rearranges the ranking", () => {
   expect(order()).toEqual(["Small Bank", "Steady Bank", "Giant Bank"]);
 });
 
+test("on the radar, a higher place is closer to the center", () => {
+  const { container } = render(<Home summary={summary} />);
+  const far = (name: string) => {
+    const blip = container.querySelector<SVGGElement>(`.blip[data-company="${name}"]`)!;
+    return Math.hypot(...blip.style.transform.match(/-?\d+/g)!.map(Number));
+  };
+  expect(far("Giant Bank")).toBeLessThan(far("Small Bank"));
+  fireEvent.click(screen.getByLabelText("For its size"));
+  expect(far("Small Bank")).toBeLessThan(far("Giant Bank"));
+});
+
+test("every ranked company has its own direction on the radar", () => {
+  const angles = Object.values(bearings);
+  expect(new Set(angles).size).toBe(angles.length);
+});
+
+test("a chapter on the home page opens the matching dashboard page", () => {
+  render(<Home summary={summary} />);
+  const link = screen.getByRole("link", { name: "Explore the states" });
+  expect(link.getAttribute("href")).toBe("#/dashboard/where");
+  cleanup();
+  render(<DashboardPage slug="where" />);
+  expect(screen.getByRole("link", { name: "Where" }).getAttribute("aria-current")).toBe("page");
+  const open = screen.getByRole("link", { name: "Open this page in Tableau" });
+  expect(open.getAttribute("href")).toMatch(/^https:\/\/public\.tableau\.com\/views\/.+\/Where$/);
+});
+
 test("following a company shows both of its places", () => {
   render(<Home summary={summary} />);
   fireEvent.click(screen.getByRole("button", { name: "Small Bank" }));
@@ -99,6 +128,7 @@ test("findings come from the numbers", () => {
   expect(rising!.title).toBe("Complaint rates rose for 2 of 3 banks");
   expect(rising!.text).toContain("Small Bank rose fastest: 500 complaints became 1,000");
   expect(replies!.text).toContain("1 of 2 companies");
+  expect(replies!.text).toContain("Giant Bank closed 20% with money or another fix");
 });
 
 test("a failed download explains what to do", async () => {

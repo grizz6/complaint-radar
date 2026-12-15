@@ -1,14 +1,20 @@
-/* Colors come from carbon-copy complaint forms: green ink, white sheet, canary copy. */
+/* A printed radar plotting sheet: green ink, pale rings, magenta for hazards, yellow marker.
+   The Tableau dashboard (dashboards/build_dashboard.py) uses the same colors. */
 :root {
-  color-scheme: light dark;
-  --page: light-dark(#eaf2ee, #101c19);
-  --sheet: light-dark(#ffffff, #172623);
-  --ink: light-dark(#14302a, #e6f0ec);
-  --muted: light-dark(#4d645d, #a3b8b1);
-  --rule: light-dark(#cfddd7, #2c413b);
-  --bar: light-dark(#1f7a63, #4fb093);
-  --canary: light-dark(#ffe67a, #55490f);
-  --canary-strong: light-dark(#ffd21f, #f0c419);
+  color-scheme: light;
+  --page: #eef5f1;
+  --sheet: #ffffff;
+  --ink: #12302b;
+  --muted: #4f6860;
+  --rule: #cfe0d8;
+  --ring: #b4d3c7;
+  --bar: #2c7a66;
+  --pale: #9dbfb3;
+  --hazard: #c2185b;
+  --canary: #ffe067;
+  --canary-strong: #ffd21f;
+  --wide: 78rem;
+  --edge: clamp(1rem, 4vw, 3rem);
   font-family: "Archivo Variable", system-ui, sans-serif;
   font-size: 1.0625rem;
   line-height: 1.5;
@@ -25,11 +31,11 @@ body {
 }
 
 main,
-header,
+.bar-inner,
 footer {
-  max-width: 78rem;
+  max-width: var(--wide);
   margin: 0 auto;
-  padding: 0 clamp(1rem, 4vw, 3rem);
+  padding: 0 var(--edge);
 }
 
 h1,
@@ -41,9 +47,11 @@ h2 {
 }
 
 h1 {
-  font-size: clamp(2rem, 1.5rem + 1.6vw, 2.6rem);
-  font-weight: 750;
-  letter-spacing: -0.015em;
+  font-size: clamp(2.2rem, 1.4rem + 2.6vw, 3.5rem);
+  font-weight: 800;
+  font-stretch: 122%;
+  letter-spacing: -0.025em;
+  line-height: 1.02;
 }
 
 h2 {
@@ -66,16 +74,21 @@ a {
 }
 
 header {
+  color: #ffffff;
+  background: var(--ink);
+}
+
+.bar-inner {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 2rem;
-  align-items: baseline;
+  gap: 0 2rem;
+  align-items: center;
   justify-content: space-between;
-  padding-top: 1.25rem;
+  min-height: 3.5rem;
 }
 
 header a {
-  padding-block: 0.35rem;
+  padding: 0.35rem 0.75rem;
   text-decoration: none;
 }
 
@@ -83,33 +96,249 @@ header a:hover {
   text-decoration: underline;
 }
 
-.site {
-  font-weight: 700;
+header :focus-visible {
+  outline-color: var(--canary);
+}
+
+header .site {
+  padding-inline: 0;
+  font-size: 1.15rem;
+  font-stretch: 112%;
+  font-weight: 750;
 }
 
 nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 1.5rem;
+  gap: 0.25rem;
 }
 
 nav a[aria-current] {
-  box-shadow: inset 0 -3px var(--bar);
+  background: var(--canary);
+  color: var(--ink);
   font-weight: 650;
 }
 
-/* The question and controls stay beside the ranking while it scrolls. */
+/* The question and controls sit beside the radar. */
 .lead {
   display: grid;
-  grid-template-columns: minmax(18rem, 26rem) minmax(0, 1fr);
-  gap: clamp(2rem, 5vw, 4.5rem);
-  align-items: start;
-  padding-block: 2rem 4rem;
+  grid-template-columns: minmax(18rem, 27rem) minmax(0, 1fr);
+  gap: clamp(1.5rem, 4vw, 3.5rem);
+  align-items: center;
+  padding-block: 2.5rem 3.5rem;
 }
 
-.controls {
-  position: sticky;
-  top: 2rem;
+.opening {
+  margin: 1rem 0 0;
+  font-size: 1.15rem;
+}
+
+.scope {
+  width: min(100%, calc(100vh - 8rem));
+  min-width: min(100%, 34rem);
+  margin: 0 auto;
+}
+
+.scope figcaption {
+  max-width: 58ch;
+  margin: 0.25rem auto 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.radar {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.radar .disc {
+  fill: var(--sheet);
+  stroke: var(--ring);
+  stroke-width: 2.5;
+}
+
+.radar .ring {
+  fill: none;
+  stroke: var(--ring);
+  stroke-width: 2.5;
+}
+
+.radar .core {
+  fill: var(--ink);
+}
+
+.radar text {
+  font-size: 21px;
+  text-anchor: middle;
+  fill: var(--ink);
+}
+
+.blip {
+  cursor: pointer;
+  transition: transform 1100ms cubic-bezier(0.65, 0, 0.2, 1);
+}
+
+.blip text {
+  paint-order: stroke;
+  stroke: var(--sheet);
+  stroke-width: 6px;
+  stroke-linejoin: round;
+}
+
+.blip.name {
+  pointer-events: none;
+}
+
+.blip :is(.reach, .halo) {
+  fill: transparent;
+}
+
+.blip .dot {
+  fill: var(--pale);
+  stroke: var(--sheet);
+  stroke-width: 3;
+  transition: fill 600ms;
+}
+
+.blip.middle .dot {
+  fill: var(--bar);
+}
+
+.blip.near .dot {
+  fill: var(--hazard);
+}
+
+.blip:hover .dot,
+.blip.followed .dot {
+  stroke: var(--ink);
+  stroke-width: 5;
+}
+
+.blip.followed .halo {
+  fill: var(--canary);
+}
+
+.blip.followed text {
+  font-weight: 700;
+}
+
+.list {
+  padding-block: 1rem 4rem;
+}
+
+.list-top {
+  display: grid;
+  grid-template-columns: minmax(14rem, 1fr) minmax(0, 2fr);
+  gap: 0.5rem clamp(1.5rem, 4vw, 3.5rem);
+  align-items: baseline;
+  margin-bottom: 1.25rem;
+}
+
+.list-top p {
+  max-width: 72ch;
+  margin: 0;
+  color: var(--muted);
+}
+
+.story {
+  display: grid;
+  gap: clamp(3rem, 7vw, 6rem);
+  padding-block: 1rem 5rem;
+}
+
+.story article {
+  display: grid;
+  grid-template-columns: minmax(16rem, 5fr) minmax(0, 8fr);
+  gap: clamp(1.5rem, 4vw, 3.5rem);
+  align-items: center;
+}
+
+.story article:nth-child(even) > div {
+  order: 1;
+}
+
+.story article:nth-child(even) {
+  grid-template-columns: minmax(0, 8fr) minmax(16rem, 5fr);
+}
+
+.story h2 {
+  font-size: clamp(1.6rem, 1.2rem + 1.5vw, 2.3rem);
+  font-weight: 780;
+  letter-spacing: -0.015em;
+}
+
+.story p {
+  max-width: 52ch;
+  margin: 0.9rem 0 1.4rem;
+}
+
+.picture {
+  display: block;
+  outline-offset: 4px;
+}
+
+.picture img,
+.dashboard img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.dashboard {
+  padding-block: 2.5rem 3rem;
+}
+
+.dashboard-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.75rem clamp(1.5rem, 4vw, 3.5rem);
+  align-items: end;
+}
+
+.dashboard-top p {
+  max-width: 62ch;
+  margin: 0;
+}
+
+.chapters-nav {
+  margin: 1.75rem 0 1rem;
+}
+
+.chapters-nav a {
+  padding: 0.5rem 0.9rem;
+  background: var(--sheet);
+  text-decoration: none;
+}
+
+.chapters-nav a:hover {
+  text-decoration: underline;
+}
+
+/* The dashboard is 1,200 pixels wide, a little more than the text column. Its own menu bar, the
+   top 54 pixels, stays out of sight because the links above do the same job. */
+.viz {
+  width: 1200px;
+  margin-left: calc(50% - 600px);
+  overflow: hidden;
+  background: top / 1200px no-repeat;
+}
+
+.viz iframe {
+  display: block;
+  width: 100%;
+  margin-top: -54px;
+  border: 0;
+}
+
+.dashboard figure {
+  margin: 0;
+}
+
+.dashboard figcaption {
+  margin-top: 1.25rem;
 }
 
 fieldset {
@@ -316,34 +545,18 @@ summary {
   white-space: nowrap;
 }
 
-.findings,
 .reading {
   display: grid;
-  grid-template-columns: minmax(18rem, 26rem) minmax(0, 1fr);
-  column-gap: clamp(2rem, 5vw, 4.5rem);
+  grid-template-columns: minmax(14rem, 1fr) minmax(0, 2fr);
+  column-gap: clamp(1.5rem, 4vw, 3.5rem);
   padding-block: 2.5rem;
   border-top: 1px solid var(--rule);
 }
 
-.findings dl {
-  display: grid;
-  gap: 1.75rem;
-  margin: 0;
-}
-
-.findings dt {
-  font-size: 1.2rem;
-  font-weight: 700;
-}
-
-.findings dd,
-.reading p {
-  max-width: 62ch;
-  margin: 0.3rem 0 0;
-}
-
 .reading p {
   grid-column: 2;
+  max-width: 62ch;
+  margin: 0.3rem 0 0;
 }
 
 .reading h2 {
@@ -605,6 +818,8 @@ textarea {
 }
 
 .action {
+  display: inline-block;
+  text-decoration: none;
   padding: 0.7rem 1.4rem;
   border: 2px solid var(--ink);
   border-radius: 0.5rem;
@@ -694,28 +909,39 @@ footer {
   font-size: 0.9375rem;
 }
 
-footer ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1.75rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 footer p {
   color: var(--muted);
 }
 
 @media (max-width: 60rem) {
   .lead,
-  .findings,
+  .list-top,
+  .dashboard-top,
+  .story article,
+  .story article:nth-child(even),
   .reading {
     grid-template-columns: minmax(0, 1fr);
     row-gap: 1.25rem;
   }
 
-  /* The switch stays in view above the ranking, so its effect can be seen. */
+  .story article:nth-child(even) > div {
+    order: 0;
+  }
+
+  /* The radar follows its switch, then the choices and the company it shows. */
+  .measures,
+  .company {
+    order: 2;
+  }
+
+  .scope {
+    order: 1;
+    width: 100%;
+    min-width: 0;
+    max-width: 42rem;
+  }
+
+  /* The switch stays in view above the radar, so its effect can be seen. */
   .controls {
     display: contents;
   }
@@ -728,8 +954,8 @@ footer p {
     position: sticky;
     top: 0;
     z-index: 2;
-    margin-inline: calc(-1 * clamp(1rem, 4vw, 3rem));
-    padding: 0.6rem clamp(1rem, 4vw, 3rem);
+    margin-inline: calc(-1 * var(--edge));
+    padding: 0.6rem var(--edge);
     background: var(--page);
   }
 
@@ -750,8 +976,31 @@ footer p {
 }
 
 @media (max-width: 36rem) {
+  .bar-inner {
+    padding-block: 0.6rem;
+  }
+
+  header nav {
+    margin-left: -0.5rem;
+    gap: 0;
+  }
+
+  header nav a {
+    padding-inline: 0.5rem;
+    font-size: 0.97rem;
+  }
+
+  /* Names stay readable on a phone: only the top five and the followed company show one. */
+  .radar text {
+    font-size: 34px;
+  }
+
+  .blip:is(.middle, .far):not(.followed) text {
+    display: none;
+  }
+
   .sheet {
-    margin-inline: calc(-1 * clamp(1rem, 4vw, 3rem));
+    margin-inline: calc(-1 * var(--edge));
   }
 
   .ranking {
@@ -798,7 +1047,9 @@ footer p {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bar {
+  .bar,
+  .blip,
+  .blip .dot {
     transition: none;
   }
 }

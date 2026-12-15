@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 const API = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
-const REPORT = "https://github.com/grizz6/complaint-radar/blob/main/docs/classifier.md";
 const MAX_CHARACTERS = 5000;
 const MIN_LETTERS = 30;
 
@@ -168,7 +167,7 @@ export function ClassifyPage() {
         </p>
         <p>
           Many of its mistakes are complaints that fit two products, such as a wrong debt on a
-          credit report. It only reads English. <a href={REPORT}>Read the full report</a>
+          credit report. It only reads English.
         </p>
       </section>
     </main>

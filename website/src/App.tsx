@@ -2,17 +2,16 @@ import { useEffect, useRef, useState } from "react";
 import { ClassifyPage } from "./ClassifyPage";
 import { CompanyPage } from "./CompanyPage";
 import { ComparePage } from "./ComparePage";
+import { DashboardPage } from "./DashboardPage";
 import type { Companies, Summary } from "./data";
 import { Home } from "./Home";
 import { useRoute, type Route } from "./routes";
 
-const REPO = "https://github.com/grizz6/complaint-radar";
-const DASHBOARD =
-  "https://public.tableau.com/app/profile/grishma.gajurel2394/viz/ComplaintRadar_17972048001850/Companyranking";
 const PAGES = [
-  { page: "home", link: "#/", name: "Ranking" },
+  { page: "home", link: "#/", name: "The radar" },
   { page: "company", link: "#/company", name: "Look up a company" },
   { page: "compare", link: "#/compare", name: "Compare" },
+  { page: "dashboard", link: "#/dashboard", name: "Dashboard" },
   { page: "classify", link: "#/classify", name: "Try the classifier" },
 ] as const;
 
@@ -44,6 +43,7 @@ export function App() {
   return (
     <>
       <header>
+        <div className="bar-inner">
         <a className="site" href="#/">
           Complaint Radar
         </a>
@@ -54,9 +54,12 @@ export function App() {
             </a>
           ))}
         </nav>
+        </div>
       </header>
       {route.page === "classify" ? (
         <ClassifyPage />
+      ) : route.page === "dashboard" ? (
+        <DashboardPage slug={route.slug} />
       ) : failed ? (
         <main className="message">
           <h1>The complaint data did not load</h1>
@@ -68,17 +71,6 @@ export function App() {
         <main className="message">Loading the data</main>
       )}
       <footer>
-        <ul>
-          <li>
-            <a href={DASHBOARD}>Interactive dashboard on Tableau</a>
-          </li>
-          <li>
-            <a href={`${REPO}/tree/main/docs`}>Reports and methods</a>
-          </li>
-          <li>
-            <a href={REPO}>Code on GitHub</a>
-          </li>
-        </ul>
         <p>
           Built by Grishma Gajurel with public data from the CFPB, FDIC and HMDA. Not affiliated
           with any agency or company shown.

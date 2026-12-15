@@ -5,6 +5,7 @@ export type Route =
   | { page: "home" }
   | { page: "company"; slug: string | null }
   | { page: "compare"; slugs: string[] }
+  | { page: "dashboard"; slug: string | null }
   | { page: "classify" };
 
 export function slugOf(company: string): string {
@@ -18,13 +19,14 @@ export function slugOf(company: string): string {
 
 export function parseRoute(hash: string): Route {
   const [page, ...rest] = hash.replace(/^#\/?/, "").split("/").filter(Boolean);
-  if (page === "company") return { page, slug: rest[0] ?? null };
+  if (page === "company" || page === "dashboard") return { page, slug: rest[0] ?? null };
   if (page === "compare") return { page, slugs: rest.slice(0, 3) };
   if (page === "classify") return { page };
   return { page: "home" };
 }
 
 export const companyLink = (company: string) => `#/company/${slugOf(company)}`;
+export const dashboardLink = (slug: string) => `#/dashboard/${slug}`;
 export const compareLink = (companies: string[]) =>
   `#/compare/${[...new Set(companies.map(slugOf))].join("/")}`;
 
