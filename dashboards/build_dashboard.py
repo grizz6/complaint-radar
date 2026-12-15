@@ -32,18 +32,27 @@ OUTLINES = ROOT / "data" / "raw" / "census" / "cb_2025_us_state_20m.zip"
 OUTPUT = DATA / "Complaint Radar.twbx"
 FOR_WEBSITE = ROOT / "website" / "src" / "dashboard.json"
 
-# Each color has one job, here and on the website: coral is a problem, blue is ordinary data,
-# gold is the current choice, and slate is context.
-INK, MUTED, PAPER, SHEET = "#101b3b", "#56617d", "#f3f5fa", "#ffffff"
-NAVY, RING, GOLD = "#101b3b", "#3a4a78", "#f2b632"
-BLUE, CORAL, SLATE, PALE = "#2f6bd8", "#e0484f", "#7c88a6", "#b9c3d9"
-RAMP = ["#eef2fb", "#bccdf2", "#7c9fe7", "#2f6bd8", "#13244f"]
+# Each color has one job, here and on the website: coral is a problem, teal is ordinary data, gold
+# is the current choice, and slate is context. The main chart of every page is drawn on a dark
+# stage, so each has a lighter twin there. Checked for color blindness and contrast.
+INK, MUTED, PAPER, SHEET = "#17332f", "#566a65", "#eef1ec", "#fdfdfb"
+TEAL, CORAL, GOLD, PALE = "#0b8c7f", "#cf4a35", "#d99a12", "#adc5bc"
+STAGE, RING, SOFT = "#0f2f2b", "#2f5a53", "#b5c9c2"  # the stage, its lines and its quiet words
+STAGE_TEAL, STAGE_CORAL, STAGE_GOLD, STAGE_SLATE = "#35ad9b", "#ef6a50", "#ffd36b", "#7d978f"
+RAMP = ["#1b4640", "#2f6a5c", "#7f9470", "#dc9a68", "#ff7a5c"]  # the map glows where it is worst
 
 ALL = "all_per_billion_deposits"
 MERGED = " (with Mr. Cooper)"
 NO_CREDIT = "All except credit reporting"
 WIDTH = 1200
 EVERYTHING = "All combined"  # the same total, short enough for a chart
+BALANCES = ROOT / "data" / "processed" / "fdic" / "card_balances.parquet"
+MEMBERS = ROOT / "data" / "processed" / "company_members" / "company_members.parquet"
+# The choices people can switch between.
+BY_DEPOSITS, BY_CARDS = "By bank deposits", "By card lending"
+NOW, YEARLY = "Complaints now", "Yearly change"
+# Weighed by cards, these two land on a neighbor's name, so they turn a little (in degrees).
+TURNED = {"Fifth Third": 38, "BMO US": 32}
 
 
 # ---------------------------------------------------------------- data
@@ -90,23 +99,35 @@ def prepare(con: duckdb.DuckDBPyConnection) -> dict[str, str]:
         "CREATE TABLE middle AS SELECT median(change) AS change, median(fixed) AS fixed FROM ranked"
     )
 
+    weigh_by_cards(con)
+    con.execute("CREATE TABLE turned (company VARCHAR, extra DOUBLE)")
+    con.executemany("INSERT INTO turned VALUES (?, ?)", list(TURNED.items()))
     # Distance from the center grows with the square root of the rank, so dots spread evenly.
     # Rings share the table with the dots; 99 keeps each out of the other's axis.
-    con.execute("""
+    con.execute(f"""
         CREATE TABLE "Radar" AS
-        SELECT company AS "Company", 0 AS "Path",
+        WITH both_ways AS (
+            SELECT '{BY_DEPOSITS}' AS yardstick, company, complaints, rate, size_rank, count_rank,
+                   companies, degrees FROM ranked JOIN bearings USING (company)
+            UNION ALL SELECT '{BY_CARDS}', company, complaints, rate, size_rank, count_rank,
+                             companies, degrees + coalesce(extra, 0)
+                      FROM cards JOIN bearings USING (company) LEFT JOIN turned USING (company)
+                      WHERE size_rank IS NOT NULL
+        )
+        SELECT company AS "Company", yardstick AS "Yardstick", 0 AS "Path",
                sqrt((size_rank - 0.5) / companies) * cos(radians(degrees)) AS "X",
                sqrt((size_rank - 0.5) / companies) * sin(radians(degrees)) AS "Y",
                99.0 AS "Line Y", complaints AS "Complaints", rate AS "Rate",
                count_rank AS "Place by count", size_rank AS "Place for size",
                CASE WHEN size_rank <= 5 THEN 'Top 5' WHEN size_rank <= 10 THEN '6 to 10'
                     ELSE 'Others' END AS "Band"
-        FROM ranked JOIN bearings USING (company)
+        FROM both_ways
         UNION ALL
-        SELECT 'Ring ' || ring, step, sqrt(ring / companies) * cos(radians(step * 3)), 99.0,
-               sqrt(ring / companies) * sin(radians(step * 3)), 1, NULL, NULL, NULL, 'Line'
-        FROM (SELECT DISTINCT companies FROM ranked), (VALUES (5), (10), (15), (23)) AS r(ring),
-             range(0, 121) AS s(step)
+        SELECT 'Ring ' || ring, yardstick, step,
+               sqrt(least(1, ring / companies)) * cos(radians(step * 3)), 99.0,
+               sqrt(least(1, ring / companies)) * sin(radians(step * 3)), 1, NULL, NULL, NULL, 'Line'
+        FROM (SELECT DISTINCT yardstick, companies FROM both_ways),
+             (VALUES (5), (10), (15), (99)) AS r(ring), range(0, 121) AS s(step)
     """)
     con.execute("""
         CREATE TABLE "Field" AS
@@ -122,7 +143,7 @@ def prepare(con: duckdb.DuckDBPyConnection) -> dict[str, str]:
     """)
     con.execute(f"""
         CREATE TABLE "Chosen" AS
-        SELECT a.company AS "Company",
+        SELECT a.company AS "Company", '{BY_DEPOSITS}' AS "Yardstick",
                CASE WHEN r.company IS NULL THEN 'Not ranked for its size'
                     ELSE format('#{{}} of {{}} for its size, #{{}} by count', size_rank, companies, count_rank)
                END AS "Place",
@@ -133,6 +154,18 @@ def prepare(con: duckdb.DuckDBPyConnection) -> dict[str, str]:
                format('{{:.0f}}% ended with a fix (middle: {{:.0f}}%)',
                       round(a.relief_pct), round(m.fixed * 100)) AS "Fixes"
         FROM {mart("company_responses")} AS a LEFT JOIN ranked AS r USING (company), middle AS m
+        UNION ALL
+        SELECT a.company, '{BY_CARDS}',
+               CASE WHEN size_rank IS NULL THEN 'Not ranked by card lending'
+                    ELSE format('#{{}} of {{}} for its cards, #{{}} by count', size_rank, companies, count_rank) END,
+               CASE WHEN size_rank IS NULL THEN 'Few card complaints or card loans'
+                    ELSE format('{{:.1f}} per $1 billion in card loans', rate) END,
+               CASE WHEN size_rank IS NULL THEN 'So it has no rate to compare'
+                    ELSE 'The rate is ' || {spoken("c.change")} END,
+               CASE WHEN size_rank IS NULL THEN ' '
+                    ELSE format('{{:.0f}}% ended with a fix (middle: {{:.0f}}%)', round(c.fixed * 100),
+                                round((SELECT median(fixed) FROM cards WHERE size_rank IS NOT NULL) * 100)) END
+        FROM {mart("company_responses")} AS a LEFT JOIN cards AS c USING (company)
     """)
     con.execute(f"""
         CREATE TABLE "Months" AS
@@ -157,6 +190,18 @@ def prepare(con: duckdb.DuckDBPyConnection) -> dict[str, str]:
                row_number() OVER (PARTITION BY company ORDER BY n DESC) AS "Place"
         FROM latest WHERE n >= 20
     """)
+    # Every bank on one problem. Three rows keep dots with the same share apart.
+    con.execute("""
+        CREATE TABLE "Fixers" AS
+        SELECT "Company", "Product", "Fixed", "Complaints",
+               (row_number() OVER (PARTITION BY "Product" ORDER BY "Fixed", "Company") % 3 - 1)::DOUBLE
+                   AS "Row"
+        FROM "Problems" WHERE "Complaints" >= 50 AND "Fixed" IS NOT NULL
+    """)
+    con.execute("""CREATE TABLE "Switch" ("Option" VARCHAR, "One" BIGINT)""")
+    con.executemany(
+        'INSERT INTO "Switch" VALUES (?, 1)', [(BY_DEPOSITS,), (BY_CARDS,), (NOW,), (YEARLY,)]
+    )
     con.execute(f"""
         CREATE TABLE "States" AS
         WITH source AS (
@@ -213,6 +258,45 @@ def prepare(con: duckdb.DuckDBPyConnection) -> dict[str, str]:
     return figures(con)
 
 
+def weigh_by_cards(con: duckdb.DuckDBPyConnection) -> None:
+    """Card complaints against the card loans each bank holds: a fairer size for card lenders."""
+    if not BALANCES.exists():
+        raise SystemExit("Run first: uv run complaint-radar card-balances")
+    con.execute(f"""
+        CREATE TABLE cards AS
+        WITH owed AS (
+            SELECT replace(m.company, '{MERGED}', '') AS company, b.quarter,
+                   sum(b.card_balances) / 1e9 AS billions
+            FROM read_parquet('{BALANCES}') AS b
+            JOIN read_parquet('{MEMBERS}') AS m
+              ON m.member_type = 'fdic_cert' AND m.member_id = b.cert::VARCHAR
+            GROUP BY ALL
+        ), wrote AS (
+            SELECT company, sum(complaints) FILTER (month_received BETWEEN period_start AND period_end) AS n,
+                   sum(complaints) FILTER (month_received BETWEEN period_start - INTERVAL 1 YEAR
+                                           AND period_start - INTERVAL 1 DAY) AS prior,
+                   sum(closed_with_relief) FILTER (month_received BETWEEN period_start AND period_end)
+                     / nullif(sum(closed_complaints) FILTER (month_received BETWEEN period_start AND period_end), 0)
+                     AS fixed
+            FROM {mart("company_monthly")}, (SELECT DISTINCT period_start, period_end FROM ranked)
+            WHERE product_category = 'Credit card' GROUP BY ALL
+        ), rated AS (
+            SELECT company, n::BIGINT AS complaints, n / new.billions AS rate, fixed,
+                   (n / new.billions) / (prior / old.billions) - 1 AS change,
+                   n >= 100 AS enough
+            FROM wrote JOIN (SELECT * FROM owed WHERE quarter = (SELECT max(quarter) FROM owed)) AS new
+                         USING (company)
+                  LEFT JOIN (SELECT * FROM owed WHERE quarter = (SELECT min(quarter) FROM owed)) AS old
+                         USING (company)
+        )
+        SELECT * EXCLUDE (enough),
+               CASE WHEN enough THEN row_number() OVER (PARTITION BY enough ORDER BY rate DESC) END AS size_rank,
+               CASE WHEN enough THEN row_number() OVER (PARTITION BY enough ORDER BY complaints DESC) END AS count_rank,
+               count(*) FILTER (enough) OVER () AS companies
+        FROM rated
+    """)
+
+
 def spoken(change: str) -> str:
     """SQL that says a change the way a person would."""
     return f"""CASE WHEN {change} IS NULL THEN 'new this year'
@@ -249,23 +333,25 @@ def draw_states(con: duckdb.DuckDBPyConnection) -> None:
     if missing:
         raise SystemExit(f"No outline for {missing}")
     # Tableau cannot write on a filled shape, so a state's name is the label of a line with a
-    # single point. That shows as a small dot, so it gets the color of the state under it. White letters go on the dark states.
+    # single point. That shows as a small dot, so it gets the color of the state under it.
+    # Yearly changes stop at -50% and +100%, or one small state would dim all the others.
     con.execute(f"""
         CREATE TABLE "Map" AS
-        WITH shade AS (
-            SELECT *, ("Per 100,000" - min("Per 100,000") OVER by_product)
-                      / (max("Per 100,000") OVER by_product - min("Per 100,000") OVER by_product)
-                      AS depth
-            FROM "States" WINDOW by_product AS (PARTITION BY "Product")
+        WITH views AS (
+            SELECT *, '{NOW}' AS view, "Per 100,000" AS value FROM "States"
+            UNION ALL SELECT *, '{YEARLY}', least(1, greatest(-0.5, coalesce("Change", 0))) FROM "States"
+        ), shade AS (
+            SELECT *, (value - min(value) OVER one) / (max(value) OVER one - min(value) OVER one) AS depth
+            FROM views WINDOW one AS (PARTITION BY "Product", view)
         )
-        SELECT "State", "Product", piece AS "Piece", step AS "Path", x AS "X", y AS "Y",
-               y AS "Line Y", "Complaints", "Per 100,000", "Change", "Place",
+        SELECT "State", "Product", view AS "View", value AS "Value", piece AS "Piece", step AS "Path",
+               x AS "X", y AS "Y", y AS "Line Y", "Complaints", "Per 100,000", "Change", "Place",
                '' AS "Dark name", '' AS "Light name", '' AS "Shade"
         FROM shade JOIN points ON abbr = "Code"
         UNION ALL
-        SELECT "State", "Product", -1, 0, x, {NOWHERE}, y, "Complaints", "Per 100,000",
-               "Change", "Place", CASE WHEN depth < 0.5 THEN "Code" ELSE '' END,
-               CASE WHEN depth < 0.5 THEN '' ELSE "Code" END,
+        SELECT "State", "Product", view, value, -1, 0, x, {NOWHERE}, y, "Complaints", "Per 100,000",
+               "Change", "Place", CASE WHEN depth >= 0.45 THEN "Code" ELSE '' END,
+               CASE WHEN depth >= 0.45 THEN '' ELSE "Code" END,
                'Shade ' || least({SHADES} - 1, floor(depth * {SHADES}))::INT
         FROM shade JOIN names ON abbr = "Code" WHERE room >= {ROOM}
     """)
@@ -342,6 +428,11 @@ def for_website(con: duckdb.DuckDBPyConnection) -> dict[str, list[dict]]:
                        round("Change" * 100, 1) AS change
                 FROM "States" WHERE "Product" = '{EVERYTHING}' ORDER BY "Place" """
         ),
+        "cards": rows(
+            """SELECT company, complaints, round(rate, 1) AS rate, round(change * 100, 1) AS change
+               FROM cards WHERE size_rank IS NOT NULL ORDER BY size_rank"""
+        ),
+        "turned": TURNED,
         "products": rows(
             """SELECT "Product" AS name, round("Per 100,000", 3) AS rate,
                       "Complaints" AS complaints, round("Change" * 100, 1) AS change
@@ -357,7 +448,7 @@ def ordinal(n: int) -> str:
 
 # ---------------------------------------------------------------- workbook pieces
 
-DOTS = {"Chosen": GOLD, "Line": RING}
+DOTS = {"Chosen": STAGE_GOLD, "Line": RING}
 
 
 def shades() -> dict[str, str]:
@@ -373,14 +464,17 @@ def shades() -> dict[str, str]:
 
 
 COLORS = {
-    "Radar": {"Look": {"Top 5": "#ee656c", "6 to 10": "#6d9bf2", "Others": "#7483aa", **DOTS}},
-    "Field": {"Look": {"Worse on both": CORAL, "Others": PALE, **DOTS}},
+    "Radar": {"Look": {"Top 5": STAGE_CORAL, "6 to 10": STAGE_TEAL, "Others": STAGE_SLATE, **DOTS}},
+    "Field": {"Look": {"Worse on both": STAGE_CORAL, "Others": STAGE_SLATE, **DOTS}},
     "Months": {"Kind": {"Unusual jump": CORAL, "Usual": PALE}},
-    "Problems": {"Band": {"Rarely fixed": CORAL, "Others": BLUE}},
-    "States": {"Look": {"Chosen": GOLD, "Above the country": CORAL, "Below": BLUE}},
-    "Map": {"Look": {"Chosen": GOLD, "Others": SHEET, **shades()}},
+    "Problems": {"Look": {"Chosen": GOLD, "Rarely fixed": CORAL, "Others": TEAL}},
+    "Fixers": {"Look": {"Chosen": GOLD, "Others": PALE}},
+    "States": {"Look": {"Chosen": GOLD, "Above the country": CORAL, "Below": TEAL}},
+    "Map": {"Look": {"Chosen": STAGE_GOLD, "Others": STAGE, **shades()}},
+    "Switch": {"Look": {"Chosen": STAGE_GOLD, "Others": RING}},
 }
 # Columns Tableau works out itself, because they depend on what the reader clicked.
+ON = "[Option] = [Parameters].[Yardstick] OR [Option] = [Parameters].[View]"
 CLICKED = {
     "Radar": {"Look": "IF [Company] = [Parameters].[Company] THEN 'Chosen' ELSE [Band] END"},
     "Field": {
@@ -388,13 +482,25 @@ CLICKED = {
         "Name": "IF [Company] = [Parameters].[Company] OR [Band] = 'Worse on both' "
         "THEN [Company] ELSE '' END",
     },
+    "Problems": {"Look": "IF [Product] = [Parameters].[Problem] THEN 'Chosen' ELSE [Band] END"},
+    "Fixers": {
+        "Look": "IF [Company] = [Parameters].[Company] THEN 'Chosen' ELSE 'Others' END",
+        "Name": "IF [Company] = [Parameters].[Company] THEN [Company] ELSE '' END",
+    },
+    "Switch": {
+        "Look": f"IF {ON} THEN 'Chosen' ELSE 'Others' END",
+        "On": f"IF {ON} THEN [Option] ELSE '' END",
+        "Off": f"IF {ON} THEN '' ELSE [Option] END",
+    },
     "States": {"Look": "IF [Product] = [Parameters].[Product] THEN 'Chosen' ELSE [Band] END"},
     "Map": {
         "Look": "IF [Shade] <> '' THEN [Shade] ELSEIF [State] = [Parameters].[State] "
         "THEN 'Chosen' ELSE 'Others' END"
     },
 }
-TABLES = ("Radar", "Field", "Chosen", "Months", "Problems", "States", "Map")
+TABLES = (
+    "Radar", "Field", "Chosen", "Months", "Problems", "Fixers", "States", "Map", "Switch",
+)  # fmt: skip
 FORMATS = {
     "Complaints": "n#,##0", "Expected": "n#,##0", "Rate": "n#,##0.0", "Per 100,000": "n#,##0", "Nation": "n#,##0",
     "Change": "p+0%;-0%", "Fixed": "p0%",
@@ -490,11 +596,16 @@ class Choice:
         )
 
 
-def choices(bank: str = "", names=(), products=(), state: str = "", states=()) -> list[Choice]:
+def choices(
+    bank: str = "", names=(), products=(), state: str = "", states=(), problems=()
+) -> list[Choice]:
     return [
         Choice("Company", "Company", bank, list(names)),
         Choice("Product", "Product", EVERYTHING, [EVERYTHING, *products]),
         Choice("State", "State", state, list(states)),
+        Choice("Problem", "Problem", "Credit card", list(problems)),
+        Choice("Yardstick", "Yardstick", BY_DEPOSITS, [BY_DEPOSITS, BY_CARDS]),
+        Choice("View", "View", NOW, [NOW, YEARLY]),
     ]
 
 
@@ -809,7 +920,7 @@ class Page:
         self.add(x, y, w, h, "empty", background=SHEET)
 
     def chart(self, name: str, x, y, w, h) -> None:
-        self.add(x, y, w, h, name=name, background=NAVY if name == "Radar" else SHEET)
+        self.add(x, y, w, h, name=name, background=STAGE if name in ON_STAGE else SHEET)
 
     def control(self, choice: Choice, x, y, w, h, mode: str) -> None:
         self.choice = choice
@@ -826,7 +937,9 @@ class Page:
     def button(
         self, x, y, w, h, label: str, target: str, current: bool, filled: bool = False
     ) -> None:
-        color, fill = (INK, GOLD) if current or filled else ("#ffffff", NAVY)
+        color, fill = (
+            (INK, STAGE_GOLD) if filled else ("#ffffff", STAGE) if current else (INK, PAPER)
+        )
         self.add(
             x,
             y,
@@ -873,26 +986,26 @@ class Page:
 # ---------------------------------------------------------------- the story
 
 # The part of the map that is drawn, in kilometers, in the same shape as its place on the page.
-MAP_WIDTH, MAP_HEIGHT = (-2500, 2380), (-1780, 1600)
+MAP_WIDTH, MAP_HEIGHT = (-2500, 2380), (-1700, 1490)
 
 TABS = ["The radar", "Who fixes it", "What and where"]
-BAND = 150  # height of the dark band on top
+BAND = 138  # height of the words on top
+ON_STAGE = {"Radar", "Worse and fixes less", "US map", BY_DEPOSITS, BY_CARDS, NOW, YEARLY}
 
 
 def start_page(name: str, height: int, headline: str, lead: str) -> Page:
     """The same top on every page: name, page buttons, then the point the page makes."""
     page = Page(name, name, height, headline=headline, lead=lead)
-    page.add(0, 0, WIDTH, BAND, "empty", background=NAVY)
-    brand = run("Complaint Radar", 13, "#ffffff", "Tableau Semibold")
-    page.words(28, 10, 220, 36, brand, background=NAVY)
+    page.add(0, 0, WIDTH, BAND, "empty", background=PAPER)  # holds the margins in place
+    page.words(28, 10, 220, 36, run("Complaint Radar", 13, font="Tableau Semibold"))
     x = 1172
     for target in reversed(TABS):
         wide = 64 + 9 * len(target)
         x -= wide
         page.button(x, 12, wide, 32, target, target, target == name)
         x -= 6
-    page.words(28, 58, 1140, 46, run(headline, 22, "#ffffff", "Tableau Semibold"), background=NAVY)
-    page.words(28, 102, 1140, 34, run(lead, 11, "#c9d1e6"), background=NAVY)
+    page.words(28, 56, 1140, 46, run(headline, 22, font="Tableau Semibold"))
+    page.words(28, 100, 1140, 34, run(lead, 11, MUTED))
     return page
 
 
@@ -907,17 +1020,55 @@ def end_page(page: Page, note: str, following: str, label: str, period: str) -> 
     page.button(932, y + 10, 240, 42, label, following, False, filled=True)
 
 
-def card(page, box, title, how, chart, head=58, gap=0) -> None:
-    """One chart with a title and a line that says how to use it."""
+def card(page, box, title, how, chart, head=58, gap=0, buttons=()) -> None:
+    """One chart with a title and a line that says how to use it. Buttons sit below the words."""
     x, y, w, h = box
-    page.panel(x, y, w, h)
-    words = [run(title, 13, font="Tableau Semibold"), BREAK, run(how, 10, MUTED)]
-    page.words(x + 16, y + 10, w - 32, head, *words, background=SHEET)
+    stage = chart in ON_STAGE
+    back, ink, quiet = (STAGE, "#ffffff", SOFT) if stage else (SHEET, INK, MUTED)
+    page.add(x, y, w, h, "empty", background=back)
+    words = [run(title, 13, ink, "Tableau Semibold"), BREAK, run(how, 10, quiet)]
+    page.words(x + 16, y + 10, w - 32, head, *words, background=back)
+    for place, button in enumerate(buttons):
+        page.chart(button, x + 16 + 154 * place, y + head + 14, 150, 32)
+        gap = 40
     # The gap leaves room for a control between the words and the chart.
     page.chart(chart, x + 16, y + head + gap + 14, w - 32, h - head - gap - 28)
 
 
-def dots(name, table, color, label, limits, sizes, background, ink, tip, crowded=False) -> Sheet:
+def button(option: str, table: Table) -> Sheet:
+    """One button of a switch: gold when it is the choice. Clicking it makes it the choice."""
+    words = text(
+        run(f"<{table.one('On')}>", 10, INK, "Tableau Semibold"),
+        run(f"<{table.one('Off')}>", 10, "#ffffff", "Tableau Semibold"),
+    )
+    return Sheet(
+        name=option,
+        table=table,
+        rows="",
+        cols=table.num("One"),
+        panes=[
+            Pane(
+                "Bar",
+                color=table.dim("Look"),
+                label=table.one("On"),
+                more_labels=(table.one("Off"),),
+                label_style=f"<customized-label>{words}</customized-label>",
+                detail=(table.dim("Option"),),
+                style={"mark-labels-show": "true", "mark-labels-cull": "false", "size": "2"},
+                cell={"text-align": "center", "vertical-align": "center"},
+                tooltip=hint("Click to switch."),
+            )
+        ],
+        axes=axis(table.num("One"), "cols", 0, 1),
+        keep=("Option", [option]),
+        background=STAGE,
+        listens=True,
+    )
+
+
+def dots(
+    name, table, color, label, limits, sizes, background, ink, tip, crowded=False, choice=()
+) -> Sheet:
     """Dots on two axes, with thin guide lines drawn behind them."""
     (x_low, x_high), (y_low, y_high) = limits
     # Where dots crowd together, a name is left out rather than drawn over another.
@@ -958,16 +1109,23 @@ def dots(name, table, color, label, limits, sizes, background, ink, tip, crowded
         + axis(table.num("X"), "cols", x_low, x_high),
         background=background,
         listens=True,
+        choice=choice,
     )
 
 
 def build(tables: dict[str, Table], f: dict[str, str], lists: dict[str, list[str]]):
-    company, product, state = choices(
-        f["worst"], lists["Chosen"], lists["Products"], f["state"], lists["States"]
+    everything = choices(
+        f["worst"],
+        lists["Chosen"],
+        lists["Products"],
+        f["state"],
+        lists["States"],
+        lists["Problems"],
     )
+    company, product, state, problem, yardstick, view = everything
     radar, field_, chosen = tables["Radar"], tables["Field"], tables["Chosen"]
     months, problems = tables["Months"], tables["Problems"]
-    states, us = tables["States"], tables["Map"]
+    states, us, fixers = tables["States"], tables["Map"], tables["Fixers"]
     shown = {"mark-labels-show": "true", "mark-labels-cull": "false"}
     letters = text(
         run(f"<{us.one('Dark name')}>", 9, font="Tableau Semibold"),
@@ -1010,14 +1168,16 @@ def build(tables: dict[str, Table], f: dict[str, str], lists: dict[str, list[str
             radar.dim("Company"),
             ((-1.12, 1.12), (-1.08, 1.08)),
             "2.4",
-            NAVY,
+            STAGE,
             "#ffffff",
             [
-                ("Per $1B in deposits:", radar.num("Rate")),
+                ("Per $1 billion:", radar.num("Rate")),
                 ("Place by count:", radar.num("Place by count")),
                 ("Place for its size:", radar.num("Place for size")),
             ],
+            choice=(("Yardstick", yardstick),),
         ),
+        *(button(option, tables["Switch"]) for option in (BY_DEPOSITS, BY_CARDS, NOW, YEARLY)),
         Sheet(
             name="Its record",
             table=chosen,
@@ -1033,7 +1193,7 @@ def build(tables: dict[str, Table], f: dict[str, str], lists: dict[str, list[str
                     cell={"text-align": "left", "vertical-align": "top"},
                 )
             ],
-            choice=(("Company", company),),
+            choice=(("Company", company), ("Yardstick", yardstick)),
         ),
         Sheet(
             name="Its months",
@@ -1060,12 +1220,12 @@ def build(tables: dict[str, Table], f: dict[str, str], lists: dict[str, list[str
         dots(
             "Worse and fixes less",
             field_,
-            PALE,
+            RING,
             field_.one("Name"),
             ((-0.14, 0.86), (-0.02, 0.5)),
             "2.2",
-            SHEET,
-            INK,
+            STAGE,
+            "#ffffff",
             [("Change in a year:", field_.num("X")), ("Ended with a fix:", field_.num("Y"))],
             crowded=True,
         ),
@@ -1077,7 +1237,7 @@ def build(tables: dict[str, Table], f: dict[str, str], lists: dict[str, list[str
             panes=[
                 Pane(
                     "Bar",
-                    color=problems.dim("Band"),
+                    color=problems.dim("Look"),
                     label=problems.one("Label"),
                     tips=(problems.num("Fixed"),),
                     style={**shown, "size": "1.1"},
@@ -1091,9 +1251,37 @@ def build(tables: dict[str, Table], f: dict[str, str], lists: dict[str, list[str
             ],
             axes=axis(problems.num("Complaints"), "cols"),
             choice=(("Company", company),),
-            at_most=("Place", 6),
+            listens=True,
+            at_most=("Place", 5),
             name_width=150,
             sorts=[(problems.dim("Product"), problems.num("Complaints"), "DESC")],
+        ),
+        Sheet(
+            name="Who fixes it best",
+            table=fixers,
+            rows=fixers.num("Row"),
+            cols=fixers.num("Fixed"),
+            panes=[
+                Pane(
+                    "Circle",
+                    color=fixers.dim("Look"),
+                    label=fixers.one("Name"),
+                    detail=(fixers.dim("Company"),),
+                    tips=(fixers.num("Complaints"),),
+                    style={**shown, "size": "1.3"},
+                    cell={"text-align": "center", "vertical-align": "bottom"},
+                    label_font={"font-size": "10"},
+                    tooltip=tooltip(
+                        fixers.dim("Company"),
+                        ("Ended with a fix:", fixers.num("Fixed")),
+                        ("Complaints:", fixers.num("Complaints")),
+                    ),
+                )
+            ],
+            axes=axis(fixers.num("Row"), "rows", -2.4, 1.6)
+            + axis(fixers.num("Fixed"), "cols", -0.04, 0.8, show=True),
+            choice=(("Product", problem),),
+            listens=True,
         ),
         Sheet(
             name="US map",
@@ -1104,7 +1292,7 @@ def build(tables: dict[str, Table], f: dict[str, str], lists: dict[str, list[str
                 Pane("Polygon", detail=(us.dim("State"), us.dim("Piece"))),
                 Pane(
                     "Polygon",
-                    color=us.num("Per 100,000"),
+                    color=us.num("Value"),
                     detail=(us.dim("State"), us.dim("Piece")),
                     path=us.step("Path"),
                     tips=state_facts,
@@ -1121,16 +1309,17 @@ def build(tables: dict[str, Table], f: dict[str, str], lists: dict[str, list[str
                     path=us.step("Path"),
                     tips=state_facts,
                     axis_name=us.num("Line Y"),
-                    style={**shown, "size": "0.15"},
+                    style={**shown, "size": "0.25"},
                     cell={"text-align": "center", "vertical-align": "center"},
                     tooltip=state_tip,
                 ),
             ],
-            marks=ramp(us.num("Per 100,000")),
+            marks=ramp(us.num("Value")),
             axes=axis(us.num("Y"), "rows", *MAP_HEIGHT)
             + axis(us.num("Line Y"), "rows", *MAP_HEIGHT, dual=True)
             + axis(us.num("X"), "cols", *MAP_WIDTH),
-            choice=(("Product", product),),
+            choice=(("Product", product), ("View", view)),
+            background=STAGE,
             listens=True,
         ),
         Sheet(
@@ -1181,7 +1370,7 @@ def build(tables: dict[str, Table], f: dict[str, str], lists: dict[str, list[str
         ),
     ]
 
-    left, right, top = (28, 660), (704, 468), BAND + 18
+    left, right, top = (28, 660), (704, 468), BAND + 8
 
     one = start_page(
         "The radar",
@@ -1194,8 +1383,9 @@ def build(tables: dict[str, Table], f: dict[str, str], lists: dict[str, list[str
         one,
         (left[0], top, left[1], 684),
         "Who stands out for their size",
-        "The closer to the center, the more complaints per $1 billion in deposits. Click a bank.",
+        "The closer to the center, the more complaints per $1 billion. Click a bank, or weigh them differently.",
         "Radar",
+        buttons=(BY_DEPOSITS, BY_CARDS),
     )
     one.panel(right[0], top, right[1], 158)
     one.chart("Its record", right[0] + 16, top + 14, 262, 136)
@@ -1211,7 +1401,7 @@ def build(tables: dict[str, Table], f: dict[str, str], lists: dict[str, list[str
     end_page(
         one,
         "Card lenders such as Bread Financial hold few deposits for their number of customers, "
-        "which pulls them toward the center.",
+        "which pulls them toward the center. Weighing by card lending is fairer to them.",
         "Who fixes it",
         "Next: who fixes it",
         f["period"],
@@ -1226,21 +1416,28 @@ def build(tables: dict[str, Table], f: dict[str, str], lists: dict[str, list[str
     card(
         two,
         (left[0], top, left[1], 684),
-        "Further right is getting worse. Lower down is fixing less.",
+        "Further right is getting worse. Lower down is fixing less",
         "The lines are the middle bank. Coral is worse on both. Click a bank.",
         "Worse and fixes less",
     )
     card(
         two,
-        (right[0], top, right[1], 684),
+        (right[0], top, right[1], 420),
         "Why: what the chosen bank's customers report",
-        f"Some problems are rarely fixed anywhere: {f['mortgage_fixed']} of mortgage complaints, against "
-        f"{f['card_fixed']} for credit cards. Coral is under 10%.",
+        f"Everywhere, {f['mortgage_fixed']} of mortgage complaints are fixed and {f['card_fixed']} about "
+        "credit cards. Coral is under 10%. Click one.",
         "Its problems",
         head=78,
         gap=56,
     )
     two.control(company, right[0] + 16, top + 92, 260, 46, "compact")
+    card(
+        two,
+        (right[0], top + 436, right[1], 248),
+        "How often every bank fixes the gold problem",
+        "Further right fixes more. Gold is the chosen bank. Click another.",
+        "Who fixes it best",
+    )
     end_page(
         two,
         "A fix means the company closed the complaint with money or another remedy. The data does "
@@ -1258,17 +1455,18 @@ def build(tables: dict[str, Table], f: dict[str, str], lists: dict[str, list[str
     )
     card(
         three,
-        (28, top, 752, 584),
+        (28, top, 752, 596),
         "Where complaints come from",
-        "Darker is more complaints per 100,000 people. Click a state.",
+        "Brighter is more per 100,000 people, or a bigger rise. Click a state.",
         "US map",
+        buttons=(NOW, YEARLY),
     )
     three.panel(796, top, 376, 128)
     three.chart("State record", 812, top + 12, 212, 108)
     three.control(state, 1028, top + 12, 132, 46, "compact")
     card(
         three,
-        (796, top + 144, 376, 440),
+        (796, top + 144, 376, 452),
         "Its problems, against the whole country",
         "Per 100,000 people. Coral is above the country. Click one to recolor the map.",
         "State problems",
@@ -1287,8 +1485,15 @@ def build(tables: dict[str, Table], f: dict[str, str], lists: dict[str, list[str
         Link("Who fixes it", "Worse and fixes less", field_.dim("Company"), company),
         Link("What and where", "State problems", states.dim("Product"), product),
         Link("What and where", "US map", us.dim("State"), state),
+        *(Link("What and where", o, tables["Switch"].dim("Option"), view) for o in (NOW, YEARLY)),
+        *(
+            Link("The radar", o, tables["Switch"].dim("Option"), yardstick)
+            for o in (BY_DEPOSITS, BY_CARDS)
+        ),
+        Link("Who fixes it", "Its problems", problems.dim("Product"), problem),
+        Link("Who fixes it", "Who fixes it best", fixers.dim("Company"), company),
     ]
-    return [company, product, state], sheets, [one, two, three], links
+    return everything, sheets, [one, two, three], links
 
 
 def datasource_xml(table: Table, types: dict[str, str]) -> str:
@@ -1414,6 +1619,7 @@ def main() -> None:
                 "Products": f"""SELECT DISTINCT "Product" FROM "States"
                                 WHERE "Product" <> '{EVERYTHING}' ORDER BY 1""",
                 "States": 'SELECT DISTINCT "State" FROM "States" ORDER BY 1',
+                "Problems": 'SELECT DISTINCT "Product" FROM "Problems" ORDER BY 1',
             }.items()
         }
         parameters, sheets, pages, links = build(tables, facts, lists)
@@ -1446,7 +1652,7 @@ def main() -> None:
         )
         + "\n"
     )
-    print(f"{OUTPUT.name}: {len(pages)} pages, {len(sheets)} charts")
+    print(f"{OUTPUT.name}: {len(pages)} pages, {len(sheets)} sheets")
     for key, value in facts.items():
         print(f"  {key}: {value}")
 
