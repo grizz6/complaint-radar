@@ -24,6 +24,8 @@ export interface Answer {
   next?: string[];
   /** The text reads like a complaint, so the visitor can send it to the classifier. */
   complaint?: boolean;
+  /** What was asked, without names, so "and Chase?" can repeat it. */
+  topic?: string;
 }
 
 export interface Facts {
@@ -31,6 +33,8 @@ export interface Facts {
   companies: Companies;
   /** Companies on the page, or in the question before, so "it" has a meaning. */
   about?: string[];
+  /** The topic of the question before. */
+  before?: string;
 }
 
 const ALL: MeasureId = "all_per_billion_deposits";
@@ -92,44 +96,184 @@ const TOPIC = {
 };
 
 export function answer(question: string, facts: Facts): Answer {
+  const { rest, reply } = respond(question, facts);
+  return { ...reply, topic: rest };
+}
+
+/** Well-known names people may try that are not in this data. */
+const NOT_COVERED =
+  /\b(chime|hsbc|regions( bank)?|key ?bank|charles schwab|schwab|varo|cash app|paypal|venmo|equifax|experian|transunion|affirm|klarna|afterpay|robinhood|coinbase|credit karma|lending ?club|upstart|onemain|navient|mohela|credit one|first citizens|comerica|zions|etrade|e-trade|fidelity|vanguard|loan ?depot|united wholesale|uwm)\b/;
+
+function respond(question: string, facts: Facts): { rest: string; reply: Answer } {
   const asked = ` ${question.toLowerCase().replaceAll("’", "'").replace(/'s\b/g, "").replace(/\s+/g, " ").trim()} `;
-  const { summary, companies, about = [] } = facts;
+  const { summary, companies, about = [], before = "" } = facts;
   const names = companyNames(summary);
   const named = findCompanies(asked, names);
-  // What is left once the names are out, so "Freedom Mortgage" is not read as a product.
-  const rest = named.rest;
   let found = named.found;
+  // What is left once the names are out, so "Freedom Mortgage" is not read as a product.
+  let rest = named.rest;
+  const say = (reply: Answer) => ({ rest, reply });
 
-  if (found.length === 0 && readsLikeComplaint(question)) {
-    return {
+  if (readsLikeComplaint(question))
+    return say({
       text: "That reads like a complaint. I can find which product it is about, the way a bank could send it to the right team.",
       complaint: true,
-    };
-  }
-  const meta = explain(asked, summary, names, found);
-  if (meta) return meta;
+      next: found.slice(0, 1).map((name) => `How is ${name} doing?`),
+    });
 
-  const state = findState(question);
+  const stranger = asked.match(NOT_COVERED)?.[0];
+  if (stranger && found.length === 0)
+    return say({
+      text: `${stranger.replace(/\b[a-z]/g, (letter) => letter.toUpperCase())} is not one of the ${names.length} companies here. The site covers large banks and lenders that could be matched to federal size records.`,
+      next: ["Which companies are covered?", "Who is highest for its size?"],
+    });
+
+  const talk = smallTalk(asked);
+  if (talk) return say(talk);
+  const meta = explain(asked, summary, names, found);
+  if (meta) return say(meta);
+
+  const states = findStates(question);
+  const state = states[0];
+  const when = findTime(asked);
   // "How about refunds?" or "is it getting worse?" is about whatever came before.
   const pointsBack = /\b(it|its|they|their|them|this|these|that|both)\b|^ (and|what about|how about) /;
-  const everybody = /^ (who|which (bank|compan|lender|state)|what (bank|compan|lender|state))/.test(asked);
+  const everybody =
+    /^ (who|which (bank|compan|lender|state)|what (bank|compan|lender|state))/.test(asked) ||
+    /\b(all|every|each) (bank|compan|lender|of them)/.test(asked);
   if (found.length === 0 && !state && about.length > 0 && !everybody && pointsBack.test(asked))
     found = about;
+  // "And Chase?" asks the question before again, about someone else.
+  if (/^ (and|what about|how about|same for|or) /.test(asked) && !when && !hasTopic(rest))
+    rest = `${rest}${before} `;
 
-  if (found.length > 1) return compare(rest, found.slice(0, 3), facts);
+  if (found.length > 1) return say(compare(rest, found.slice(0, 3), facts));
   if (found.length === 1) {
-    const reply = oneCompany(rest, found[0]!, facts);
+    const reply = when
+      ? companyThen(found[0]!, when, companies)
+      : oneCompany(rest, found[0]!, facts);
     const notes = COUNTED_WITH.filter(([word]) => word.test(asked)).map(([, note]) => note);
     if (/\bsafe\b|should i|\btrust\b/.test(asked))
       notes.push("Complaints can't tell you whether a company is safe or right for you.");
-    return { ...reply, text: [...notes, reply.text].join(" ") };
+    if (state) notes.push(`This data does not split one company by state, so this is not only ${state.name}.`);
+    return say({ ...reply, text: [...notes, reply.text].join(" ") });
   }
-  if (state) return oneState(state);
-  if (/\bstates?\b|where\b|region|country/.test(asked)) return allStates(asked);
+  if (state) return say(states.length > 1 ? someStates(states) : oneState(state));
+  if (when) return say(everyoneThen(when, companies));
+  if (/\bstates?\b|\bwhere\b|\bregion|\bcountry\b/.test(asked)) return say(allStates(asked));
 
   const product = PRODUCTS.find(([words]) => words.test(asked));
-  if (product) return oneProduct(asked, product, summary, companies);
-  return everyone(asked, summary, companies);
+  if (product) return say(oneProduct(asked, product, summary, companies));
+  return say(everyone(asked, summary, companies));
+}
+
+const START = ["Who is highest for its size?", "Compare Chase and Citi", "Which states complain the most?"];
+
+function smallTalk(asked: string): Answer | undefined {
+  if (/^ (thanks|thank you|thx|great|cool|nice|ok|okay|bye|goodbye)\b.{0,12}$/.test(asked))
+    return { text: "You're welcome. Ask another whenever you like." };
+  if (/^ (hi|hello|hey|yo|good (morning|afternoon|evening))\b.{0,12}$/.test(asked))
+    return { text: "Hello. Ask me about a bank, a state or a product.", next: START };
+  if (/what can (you|i) (do|ask)|^ help|how does this work|what is this( site)?( about)?\W*$/.test(asked))
+    return {
+      text: "I look up answers in this site's numbers: how many complaints a bank gets, for its size, whether that is rising, what people complain about, how often they get money back, and how states compare. You can add a year, such as 2024.",
+      next: START,
+    };
+  if (/who (are you|made|built|created|runs)|are you (an? )?(ai|bot|robot|human|real|person)/.test(asked))
+    return {
+      text: "I'm a lookup tool, not a person or a chatbot. I match your words to the numbers on this site, which Grishma Gajurel built from public federal data.",
+      next: START,
+    };
+  return undefined;
+}
+
+const hasTopic = (text: string) =>
+  Object.values(TOPIC).some((words) => words.test(text)) ||
+  PRODUCTS.some(([words]) => words.test(text));
+
+interface Time {
+  /** The start of the matching months, such as "2025" or "2025-01". */
+  prefix: string;
+  name: string;
+}
+
+const MONTHS = "january february march april may june july august september october november december".split(" ");
+
+/** A year, or a month with its year. "This year" questions are left to the usual answers. */
+function findTime(asked: string): Time | undefined {
+  const year = asked.match(/\b(20[0-3]\d)\b/)?.[1];
+  if (!year) return undefined;
+  const at = MONTHS.findIndex((name) => new RegExp(`\\b(${name}|${name.slice(0, 3)})\\b`).test(asked));
+  if (at < 0) return { prefix: year, name: year };
+  return {
+    prefix: `${year}-${String(at + 1).padStart(2, "0")}`,
+    name: month(`${year}-${String(at + 1).padStart(2, "0")}-01`),
+  };
+}
+
+const during = (record: Companies[string] | undefined, when: Time) =>
+  (record?.history ?? []).filter((m) => m.month.startsWith(when.prefix));
+
+/** A full year against the year before, when both are complete. */
+function againstYearBefore(records: Companies[string][], when: Time): string {
+  if (when.prefix.length > 4) return "";
+  const past: Time = { prefix: String(Number(when.prefix) - 1), name: "" };
+  const full = (t: Time) => Math.max(0, ...records.map((r) => during(r, t).length)) === 12;
+  if (!full(when) || !full(past)) return "";
+  const sum = (t: Time) =>
+    records.flatMap((r) => during(r, t)).reduce((s, m) => s + m.complaints, 0);
+  return ` That is ${change((sum(when) / sum(past) - 1) * 100).toLowerCase()} from ${past.prefix}.`;
+}
+
+/** Says when a year is only partly in the data, so its total is not read as a full year. */
+function coverage(months: number, when: Time): string {
+  if (when.prefix.length > 4 || months === 12) return "";
+  return ` Only ${months} ${months === 1 ? "month" : "months"} of ${when.name} ${months === 1 ? "is" : "are"} in the data.`;
+}
+
+function companyThen(name: string, when: Time, companies: Companies): Answer {
+  const rows = during(companies[name], when);
+  const links = [{ label: `${name}: full record`, href: companyLink(name) }];
+  if (rows.length === 0) return { text: noSuchTime(when, companies), links };
+  const total = rows.reduce((sum, m) => sum + m.complaints, 0);
+  const jumps = rows.filter((m) => m.is_jump);
+  const jumped =
+    jumps.length === 0
+      ? ""
+      : rows.length === 1
+        ? ` That was an unusual jump: ${whole(rows[0]!.expected)} were expected.`
+        : ` ${jumps.length === 1 ? "One month was" : `${jumps.length} months were`} an unusual jump: ${jumps.map((m) => month(m.month)).join(", ")}.`;
+  return {
+    text: `${name} drew ${whole(total)} complaints in ${when.name}, leaving out credit reporting.${againstYearBefore([companies[name]!], when)}${jumped}${coverage(rows.length, when)}`,
+    links,
+    next: [`Is ${name} getting worse?`],
+  };
+}
+
+function everyoneThen(when: Time, companies: Companies): Answer {
+  const rows = Object.entries(companies)
+    .map(([name, record]) => ({
+      name,
+      value: during(record, when).reduce((sum, m) => sum + m.complaints, 0),
+    }))
+    .filter((r) => r.value > 0)
+    .sort((a, b) => b.value - a.value);
+  if (rows.length === 0) return { text: noSuchTime(when, companies) };
+  const total = rows.reduce((sum, r) => sum + r.value, 0);
+  const months = Math.max(...Object.values(companies).map((c) => during(c, when).length));
+  return {
+    text: `The companies here drew ${whole(total)} complaints in ${when.name}, leaving out credit reporting.${againstYearBefore(Object.values(companies), when)}${coverage(months, when)} The most by count:`,
+    rows: rows.slice(0, 5).map((r) => ({ ...r, label: whole(r.value) })),
+    links: [{ label: "See every month", href: dashboardLink("getting-worse") }],
+  };
+}
+
+function noSuchTime(when: Time, companies: Companies): string {
+  const all = Object.values(companies)
+    .flatMap((c) => c.history.map((m) => m.month))
+    .sort();
+  if (all.length === 0) return `There are no monthly numbers for ${when.name}.`;
+  return `There are no numbers for ${when.name}. Monthly figures run from ${month(all[0]!)} to ${month(all.at(-1)!)}.`;
 }
 
 /** Longer names first, so "Bank of America" is not also read as another bank. */
@@ -165,18 +309,25 @@ function spoken(product: string): string {
 
 type State = (typeof dashboard.states)[number];
 
-function findState(question: string): State | undefined {
-  const asked = question.toLowerCase();
-  const byName = dashboard.states
-    .filter((s) => new RegExp(`\\b${s.name.toLowerCase()}\\b`).test(asked))
-    .sort((a, b) => b.name.length - a.name.length)[0];
+/** Longer names first, so "West Virginia" is not also read as Virginia. */
+function findStates(question: string): State[] {
+  const found = new Set<State>();
+  let rest = question;
+  for (const s of dashboard.states.toSorted((a, b) => b.name.length - a.name.length)) {
+    const words = new RegExp(`\\b${s.name}\\b`, "i");
+    if (!words.test(rest)) continue;
+    found.add(s);
+    rest = rest.replace(words, " ");
+  }
   // Two capital letters, because "in", "or" and "me" are also words.
-  return byName ?? dashboard.states.find((s) => new RegExp(`\\b${s.code}\\b`).test(question));
+  for (const s of dashboard.states) if (new RegExp(`\\b${s.code}\\b`).test(rest)) found.add(s);
+  return dashboard.states.filter((s) => found.has(s));
 }
 
 export function readsLikeComplaint(text: string): boolean {
   const letters = text.match(/\p{L}/gu)?.length ?? 0;
-  return letters >= 45 && /\b(i|i'm|i've|my|me|we|our)\b/i.test(text) && !text.includes("?");
+  const asks = /\?|^\s*(who|what|which|where|when|why|how|is|are|does|do|did|can|could|tell|show|list|compare|give|explain)\b/i;
+  return letters >= 45 && /\b(i|i'm|i've|my|me|we|our)\b/i.test(text) && !asks.test(text);
 }
 
 /** Questions about the site itself: what the words mean, and what the data cannot say. */
@@ -228,7 +379,7 @@ function explain(
       text: "An unusual jump is a month with at least 1.5 times the expected number of complaints, and at least 50 more. The expected number is the middle of the three months before. News coverage or a letter many people share can cause one.",
       next: ["Which companies had unusual jumps?"],
     };
-  if (/(how many|which|what|list).*(banks|companies|lenders) (are|do you|does|is|here|covered|included)|list of (banks|companies)/.test(asked))
+  if (/(how many|which|what|list).*(banks|companies|lenders) (are (covered|here|included|there|in)|do you|does this|is here|here|covered|included)|list (of |all )?(the )?(banks|companies|lenders)|(show|name) (me )?all (the )?(banks|companies)/.test(asked))
     return { text: `${names.length} banks and lenders are covered: ${names.join(", ")}.` };
   return undefined;
 }
@@ -297,16 +448,7 @@ function oneCompany(asked: string, name: string, { summary, companies }: Facts):
       next: [next[1]!, next[2]!],
     };
   }
-  if (TOPIC.trend.test(asked) && main?.rate_change_pct != null) {
-    const all = ranked(summary, ALL, "size").filter((r) => r.rate_change_pct !== null);
-    const middle = all.map((r) => r.rate_change_pct!).sort((a, b) => a - b)[all.length >> 1]!;
-    const up = main.rate_change_pct > 0;
-    return {
-      text: `${up ? "Yes, it drew more complaints" : "No, it drew fewer complaints"} for its size. ${name}'s rate is ${change(main.rate_change_pct).toLowerCase()} from the year before: ${whole(main.prior_complaints)} complaints became ${whole(main.complaints)}. The middle company is ${change(middle).toLowerCase()}, so compare it with that.${main.has_spike_month ? " One unusual month plays a large part." : ""}`,
-      links,
-      next: [`Did ${name} have unusual jumps?`, next[0]!],
-    };
-  }
+  if (TOPIC.trend.test(asked)) return trend(name, summary, record, links, next);
 
   // Mortgage lenders hold no deposits, so their place comes from the mortgage measure.
   const measure = MEASURES.find(({ id }) => place(ranked(summary, id, "size"), name) > 0);
@@ -319,6 +461,44 @@ function oneCompany(asked: string, name: string, { summary, companies }: Facts):
     standing = `That is ${ordinal(place(byCount, name))} by count but ${ordinal(place(bySize, name))} of ${bySize.length} for its size${kind}, at ${rate(row.complaint_rate)} ${measure.rateUnit}. 1st means the most complaints.`;
   }
   return { text: `${name} drew ${whole(total)} complaints in 12 months. ${standing}`, links, next };
+}
+
+/** Better or worse than a year ago: by rate where the company is ranked, otherwise by count. */
+function trend(
+  name: string,
+  summary: Summary,
+  record: Companies[string],
+  links: Answer["links"],
+  next: string[],
+): Answer {
+  const ask = [`Did ${name} have unusual jumps?`, next[0]!];
+  for (const { id, complaints, name: kind } of MEASURES) {
+    const rows = ranked(summary, id, "size").filter((r) => r.rate_change_pct !== null);
+    const row = rows.find((r) => r.company === name);
+    if (!row) continue;
+    const middle = rows.map((r) => r.rate_change_pct!).sort((a, b) => a - b)[rows.length >> 1]!;
+    const moved = change(row.rate_change_pct).toLowerCase();
+    const count = (row.complaints / row.prior_complaints - 1) * 100;
+    const gap = count - row.rate_change_pct!;
+    const grew = gap > 5 ? ", but the company also grew" : gap < -5 ? ", but the company also shrank" : "";
+    const verdict =
+      moved === "no change"
+        ? `About the same. ${name}'s rate of ${complaints} for its size did not change`
+        : `${row.rate_change_pct! > 0 ? "Yes, it drew more" : "No, it drew fewer"} ${complaints} for its size. ${name}'s rate is ${moved}`;
+    return {
+      text: `${verdict} from the year before. The number went from ${whole(row.prior_complaints)} to ${whole(row.complaints)}${grew}. The middle company ${id === ALL ? "" : `on ${kind.toLowerCase()} `}is ${change(middle).toLowerCase()}, so compare it with that.${row.has_spike_month ? " One unusual month plays a large part." : ""}`,
+      links,
+      next: ask,
+    };
+  }
+  const sum = (rows: Companies[string]["history"]) => rows.reduce((s, m) => s + m.complaints, 0);
+  const [now, was] = [sum(record.history.slice(-12)), sum(record.history.slice(-24, -12))];
+  if (!was) return { text: `There is not enough history to say whether ${name} is changing.`, links };
+  return {
+    text: `By count, ${now > was ? "yes" : "no"}: ${name} drew ${whole(now)} complaints in the latest 12 months, against ${whole(was)} in the 12 before (${change((now / was - 1) * 100).toLowerCase()}), leaving out credit reporting. It has no ranking for its size.`,
+    links,
+    next: ask,
+  };
 }
 
 function compare(asked: string, names: string[], { summary, companies }: Facts): Answer {
@@ -376,6 +556,15 @@ function oneState(state: State): Answer {
   };
 }
 
+function someStates(states: State[]): Answer {
+  const [high, low] = [states[0]!, states.at(-1)!];
+  return {
+    text: `${high.name} files more: ${whole(high.rate)} complaints per 100,000 people, against ${whole(low.rate)} in ${low.name}. This counts every company and leaves out credit reporting.`,
+    rows: states.map((s) => ({ name: s.name, value: s.rate, label: whole(s.rate) })),
+    links: [{ label: "See the map", href: dashboardLink("where") }],
+  };
+}
+
 function allStates(asked: string): Answer {
   const growth = /grow|grew|rise|rising|increas|fastest|worse/.test(asked);
   const low = /least|fewest|lowest|best/.test(asked);
@@ -425,7 +614,7 @@ function oneProduct(
     .sort((a, b) => b.value - a.value)
     .slice(0, 5);
   return {
-    text: `${country ? `Nationwide, ${name.toLowerCase()} complaints are ${change(country.change).toLowerCase()} from the year before, at ${whole(country.rate)} per 100,000 people. ` : ""}These companies draw the most by count. It is not adjusted for size, so big names come first:`,
+    text: `${/\bbest\b|should i/.test(asked) ? "I can't say which is best: complaints say nothing about rates or fees. " : ""}${country ? `Nationwide, ${name.toLowerCase()} complaints are ${change(country.change).toLowerCase()} from the year before, at ${whole(country.rate)} per 100,000 people. ` : ""}These companies draw the most by count. It is not adjusted for size, so big names come first:`,
     rows: rows.map((r) => ({ ...r, label: whole(r.value) })),
     links: [{ label: "See what people report", href: dashboardLink("what-goes-wrong") }],
   };
@@ -486,7 +675,7 @@ function everyone(asked: string, summary: Summary, companies: Companies): Answer
       .filter((r) => !down || r.rate_change_pct! < 0)
       .slice(0, top);
     return {
-      text: `For their size, ${rising.length} of ${rows.length} companies drew more complaints than a year ago. ${down ? "These fell:" : "These rose fastest:"}`,
+      text: `${/\bwhy\b/.test(asked) ? "The data shows that complaints are rising, not why. " : ""}For their size, ${rising.length} of ${rows.length} companies drew more complaints than a year ago. ${down ? "These fell:" : "These rose fastest:"}`,
       rows: shown.map((r) => ({
         name: r.company,
         value: Math.abs(r.rate_change_pct!),

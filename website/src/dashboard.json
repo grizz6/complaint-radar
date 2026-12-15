@@ -7,7 +7,8 @@
    "view": "Theradar",
    "height": 1590,
    "headline": "The biggest pile is not the biggest problem",
-   "lead": "Big banks tend to collect more complaints: they have more customers. Count complaints and JPMorgan Chase is 2nd. Divide by deposits and it falls to 20th, while Bread Financial climbs from 8th to 1st."
+   "lead": "Big banks tend to collect more complaints: they have more customers. Count complaints and JPMorgan Chase is 2nd. Divide by deposits and it falls to 20th, while Bread Financial climbs from 8th to 1st.",
+   "note": "Card lenders such as Bread Financial and Synchrony hold few deposits for their number of customers, which pushes them toward the center."
   },
   {
    "slug": "getting-worse",
@@ -15,7 +16,8 @@
    "view": "Gettingworse",
    "height": 1920,
    "headline": "21 of 23 drew more complaints for their size",
-   "lead": "Complaints grew faster than deposits almost everywhere. Huntington rose most, by 78%, though from a low start: 5.6 to 9.9 per $1 billion. Only Capital One and SoFi fell."
+   "lead": "Complaints grew faster than deposits almost everywhere. Huntington rose most, by 78%, though from a low start: 5.6 to 9.9 per $1 billion. Only Capital One and SoFi fell.",
+   "note": "Complaints to the CFPB are growing overall, so compare each company with the others before blaming it alone."
   },
   {
    "slug": "what-goes-wrong",
@@ -23,7 +25,8 @@
    "view": "Whatgoeswrong",
    "height": 1470,
    "headline": "Nearly all reply on time. Far fewer make it right.",
-   "lead": "27 of 29 companies answered at least 99% of complaints on time. What the customer gets differs far more: Citibank closed 45% with money or another fix, and several mortgage and loan servicers almost none."
+   "lead": "27 of 29 companies answered at least 99% of complaints on time. What the customer gets differs far more: Citibank closed 45% with money or another fix, and several mortgage and loan servicers almost none.",
+   "note": "The CFPB records whether a reply was on time, not how many days it took. Synchrony was lowest, at 96%. Rocket Mortgage includes Mr. Cooper."
   },
   {
    "slug": "where",
@@ -31,7 +34,8 @@
    "view": "Where",
    "height": 1380,
    "headline": "The South speaks up most",
-   "lead": "Georgia files 392 complaints per 100,000 people, then South Carolina and Mississippi. This counts every company, and leaves out credit reporting at first because it is 91% of all complaints."
+   "lead": "Georgia files 392 complaints per 100,000 people, then South Carolina and Mississippi. This counts every company, and leaves out credit reporting at first because it is 91% of all complaints.",
+   "note": "A high rate can mean more problems, or more people who know where to complain."
   },
   {
    "slug": "one-company",
@@ -39,7 +43,8 @@
    "view": "Onecompany",
    "height": 1310,
    "headline": "Now look up yours",
-   "lead": "Choose a company to see its place on each measure, its busiest months, what people complain about and how often they get something back."
+   "lead": "Choose a company to see its place on each measure, its busiest months, what people complain about and how often they get something back.",
+   "note": "Places run from most complaints for its size to fewest. Merged companies count as one."
   }
  ],
  "states": [

@@ -786,6 +786,7 @@ class Page:
     choice: Choice | None = None
     headline: str = ""
     lead: str = ""
+    note: str = ""
 
     def add(self, x, y, w, h, kind="", body="", background="", margin=0, name="", attrs="") -> None:
         if name:
@@ -895,6 +896,7 @@ def start_page(name: str, height: int, headline: str, lead: str) -> Page:
 
 
 def end_page(page: Page, note: str, following: str, label: str, period: str) -> None:
+    page.note = note
     y = page.height - 88
     sources = (
         f" Sources: CFPB, FDIC, HMDA and Census Bureau, {period}. A complaint is one customer's "
@@ -1748,6 +1750,7 @@ def main() -> None:
             "height": p.height,
             "headline": p.headline,
             "lead": p.lead,
+            "note": p.note.split(" Ask your own")[0],  # the website has its own ask box
         }
         for p in pages
     ]

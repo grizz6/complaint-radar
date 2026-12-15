@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { App } from "./App";
 import bearings from "./bearings.json";
@@ -106,8 +106,39 @@ test("a chapter on the home page opens the matching dashboard page", () => {
   cleanup();
   render(<DashboardPage slug="where" />);
   expect(screen.getByRole("link", { name: "Where" }).getAttribute("aria-current")).toBe("page");
-  const open = screen.getByRole("link", { name: "Open this page in Tableau" });
-  expect(open.getAttribute("href")).toMatch(/^https:\/\/public\.tableau\.com\/views\/.+\/Where$/);
+  expect(screen.getByRole("img").getAttribute("alt")).toContain("The South speaks up most");
+});
+
+test("the dashboard shows a picture until Tableau has drawn the page", () => {
+  vi.stubGlobal("matchMedia", () => ({
+    matches: true,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+  const { container } = render(<DashboardPage slug="where" />);
+  const frame = container.querySelector("iframe")!;
+  const tell = (data: string, origin = "https://public.tableau.com") =>
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent("message", { data, origin, source: frame.contentWindow }),
+      );
+    });
+  const box = container.querySelector(".viz")!;
+  expect(box.className).toBe("viz loading");
+  tell("tableau.completed", "https://example.com");
+  expect(box.className).toBe("viz loading");
+  tell('{"name":"vizloaderror","response":{"status":404}}');
+  expect(box.className).toBe("viz missing");
+  expect(screen.getByRole("status").textContent).toContain("not available right now");
+  vi.useFakeTimers();
+  tell("tableau.completed");
+  act(() => vi.advanceTimersByTime(700));
+  vi.useRealTimers();
+  expect(box.className).toBe("viz live");
+  // Tableau cannot tell the site when someone changes page in it, so the site has the button.
+  expect(screen.getByRole("link", { name: "Next: one company" }).getAttribute("href")).toBe(
+    "#/dashboard/one-company",
+  );
 });
 
 test("following a company shows both of its places", () => {
@@ -267,6 +298,11 @@ test("comparing names both and says which is higher", () => {
   expect(links![0]!.href).toBe("#/compare/jpmorgan-chase/capital-one");
 });
 
+test("West Virginia is not read as Virginia, and two states are compared", () => {
+  expect(reply("How is West Virginia?").text).toMatch(/^West Virginia files/);
+  expect(reply("Virginia vs West Virginia").rows).toHaveLength(2);
+});
+
 test("states are answered, and a small word is not read as a state", () => {
   expect(reply("How does Georgia compare?").text).toContain("per 100,000 people, 1st of 52");
   expect(reply("who is best in this or that").text).not.toContain("Oregon");
@@ -293,6 +329,33 @@ test("asking if a named bank is safe gives its record, not a verdict", () => {
   expect(text).toContain("9,000 complaints");
 });
 
+test("a follow-up repeats the last topic for another company", () => {
+  const first = reply("Who gives money back most often?");
+  const next = answer("and Chase?", { summary: real, companies: records, before: first.topic });
+  expect(next.text).toContain("JPMorgan Chase closed 15%");
+});
+
+test("a year or month is answered, and a year outside the data says so", () => {
+  expect(reply("Chase complaints in February 2026").text).toContain(
+    "JPMorgan Chase drew 400 complaints in February 2026",
+  );
+  expect(reply("How many complaints did Chase get in 2026?").text).toContain(
+    "630 complaints in 2026, leaving out credit reporting. One month was an unusual jump: February 2026. Only 3 months",
+  );
+  expect(reply("Chase in 2019").text).toContain("There are no numbers for 2019");
+});
+
+test("a bank outside the data is named, not answered with someone else's numbers", () => {
+  expect(reply("Is Chime getting worse?").text).toContain("Chime is not one of the");
+});
+
+test("a complaint that names a bank is still a complaint", () => {
+  const { complaint } = reply(
+    "Chase raised my mortgage payment without telling me and nobody will explain why",
+  );
+  expect(complaint).toBe(true);
+});
+
 test("a pasted complaint is told apart from a question", () => {
   expect(readsLikeComplaint(COMPLAINT)).toBe(true);
   expect(readsLikeComplaint("Which bank should I use for my mortgage if I want fewer problems?")).toBe(
@@ -315,6 +378,25 @@ test("the ask box answers, and remembers the company for the next question", () 
   });
   fireEvent.click(screen.getByRole("button", { name: "Ask" }));
   expect(screen.getByRole("dialog").textContent).toContain("JPMorgan Chase closed 15%");
+});
+
+test("the newest of many questions is always in view, and the list stays short", () => {
+  Object.defineProperty(HTMLElement.prototype, "offsetTop", {
+    configurable: true,
+    get(this: HTMLElement) {
+      return this.matches(".turns li") ? [...this.parentElement!.children].indexOf(this) * 100 : 0;
+    },
+  });
+  openBox("How is Chase doing?");
+  for (let i = 0; i < 60; i++) {
+    fireEvent.change(screen.getByLabelText("Your question"), { target: { value: `top ${i}` } });
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+  }
+  const list = document.querySelector(".turns")!;
+  expect(list.children.length).toBe(40);
+  expect(list.lastElementChild!.textContent).toContain("top 59");
+  expect(list.scrollTop).toBe(39 * 100 - 12);
+  delete (HTMLElement.prototype as { offsetTop?: number }).offsetTop;
 });
 
 test("a complaint is sent only after the visitor agrees", async () => {
