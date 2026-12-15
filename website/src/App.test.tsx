@@ -6,6 +6,7 @@ import { answer, readsLikeComplaint } from "./ask";
 import { AskBox } from "./AskBox";
 import { CompanyPage } from "./CompanyPage";
 import { ComparePage } from "./ComparePage";
+import dashboard from "./dashboard.json";
 import { DashboardPage } from "./DashboardPage";
 import { change, ordinal, rate, share, type Companies, type Ranking, type Summary } from "./data";
 import { Home } from "./Home";
@@ -95,7 +96,7 @@ vi.mock("./tableau", async (original) => ({
 test("switching to size rearranges the ranking", () => {
   render(<Home summary={summary} />);
   expect(order()).toEqual(["Giant Bank", "Steady Bank", "Small Bank"]);
-  fireEvent.click(screen.getByLabelText("For its size"));
+  fireEvent.click(screen.getByLabelText("By deposits"));
   expect(order()).toEqual(["Small Bank", "Steady Bank", "Giant Bank"]);
 });
 
@@ -106,7 +107,7 @@ test("on the radar, a higher place is closer to the center", () => {
     return Math.hypot(...blip.style.transform.match(/-?\d+/g)!.map(Number));
   };
   expect(far("Giant Bank")).toBeLessThan(far("Small Bank"));
-  fireEvent.click(screen.getByLabelText("For its size"));
+  fireEvent.click(screen.getByLabelText("By deposits"));
   expect(far("Small Bank")).toBeLessThan(far("Giant Bank"));
 });
 
@@ -124,10 +125,21 @@ test("choosing a bank on the radar follows it into the second chart", () => {
   );
 });
 
+test("weighing by card lending places only the banks with cards", async () => {
+  const { container } = render(<Home summary={summary} slug={null} />);
+  await act(async () => screen.getByLabelText("By cards").click());
+  const names = [...container.querySelectorAll(".blip[data-company]")].map(
+    (dot) => (dot as SVGElement).dataset.company,
+  );
+  expect(names).toHaveLength(dashboard.cards.length);
+  expect(names).toContain(dashboard.cards[0]!.company);
+  expect(container.querySelector(".lead .company")!.textContent).toMatch(/card/);
+});
+
 test("an address can open the radar on one bank", () => {
   render(<Home summary={wide} slug="small-bank" />);
   expect(screen.getByRole("heading", { name: "Small Bank" })).toBeTruthy();
-  expect((screen.getByLabelText("For its size") as HTMLInputElement).checked).toBe(true);
+  expect((screen.getByLabelText("By deposits") as HTMLInputElement).checked).toBe(true);
 });
 
 test("the dashboard is loaded once, follows the site and tells it what was clicked", async () => {

@@ -1,11 +1,13 @@
 import bearings from "./bearings.json";
-import { ordinal, type Ranking } from "./data";
+import { ordinal } from "./data";
 
 const RADIUS = 440;
 const RINGS = [5, 10, 15];
 
 interface Props {
-  rows: Ranking[];
+  rows: { company: string; complaints: number }[];
+  /** Degrees to turn a company whose name would otherwise cover another. */
+  turned?: Record<string, number>;
   followed: string;
   onFollow: (company: string) => void;
 }
@@ -14,12 +16,12 @@ interface Props {
  * Each company keeps one direction. Only its distance changes: the closer to the center, the
  * higher its place. Screen readers and keyboards use the list below, which holds the same facts.
  */
-export function Radar({ rows, followed, onFollow }: Props) {
+export function Radar({ rows, turned = {}, followed, onFollow }: Props) {
   const most = Math.max(...rows.map((row) => row.complaints));
   const blips = rows
     .map((row, index) => {
       const place = index + 1;
-      const { x, y } = position(row.company, index, rows.length);
+      const { x, y } = position(row.company, index, rows.length, turned[row.company]);
       const band = place <= 5 ? "near" : place <= 10 ? "middle" : "far";
       return {
         row,
@@ -66,10 +68,10 @@ function distance(place: number, companies: number): number {
   return RADIUS * Math.sqrt(place / companies);
 }
 
-function position(company: string, index: number, companies: number) {
+function position(company: string, index: number, companies: number, extra = 0) {
   const known = (bearings as Record<string, number>)[company];
   // A company added to the data later gets a steady direction from its place in the list.
-  const angle = ((known ?? index * 137.5) * Math.PI) / 180;
+  const angle = ((known ?? index * 137.5) + extra) * (Math.PI / 180);
   const far = distance(index + 0.5, companies);
   return { x: Math.round(far * Math.cos(angle)), y: Math.round(-far * Math.sin(angle)) };
 }

@@ -163,6 +163,16 @@ sources:
           offset: "{offset}"
           format: json
         notes: "Live 2026-12-10: REPDTE formatted YYYYMMDD; latest quarter 20260930."
+      - name: card_balances
+        kind: api
+        url: https://api.fdic.gov/banks/financials
+        params:
+          filters: "REPDTE:{quarter} AND LNCRCD:[1 TO *]"
+          fields: "CERT,REPDTE,LNCRCD"
+          limit: 10000
+          offset: "{offset}"
+          format: json
+        notes: "Live 2026-12-15: LNCRCD is the credit card loans a bank holds, in thousands of dollars. 666 banks for 20260930 and 699 for 20250930. Used to judge card complaints by card lending instead of deposits. Not part of the daily job."
       - name: discovery
         kind: manual_search
         where: [https://api.fdic.gov/banks/docs/]

@@ -45,8 +45,8 @@ export function DashboardPage({
     <main className="dashboard">
       <h1>Follow one bank through the data</h1>
       <p className="intro">
-        Three linked pages, built in Tableau. Click a bank, a problem or a state, and the charts
-        beside it follow. Data from {dashboard.period}.
+        Three linked pages, built in Tableau. Click a bank, a problem, a state or a switch, and the
+        charts beside it follow. Data from {dashboard.period}.
       </p>
       <nav className="chapters-nav" aria-label="Dashboard pages">
         {dashboard.pages.map((p) => (

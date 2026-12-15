@@ -3,7 +3,10 @@
  "start": {
   "Company": "Synchrony",
   "Product": "All combined",
-  "State": "Georgia"
+  "State": "Georgia",
+  "Problem": "Credit card",
+  "Yardstick": "By bank deposits",
+  "View": "Complaints now"
  },
  "pages": [
   {
@@ -13,7 +16,7 @@
    "height": 960,
    "headline": "The biggest pile is not the biggest problem",
    "lead": "By count, JPMorgan Chase is 2nd. For its size it is 20th, and Bread Financial climbs from 8th to 1st.",
-   "note": "Card lenders such as Bread Financial hold few deposits for their number of customers, which pulls them toward the center."
+   "note": "Card lenders such as Bread Financial hold few deposits for their number of customers, which pulls them toward the center. Weighing by card lending is fairer to them."
   },
   {
    "slug": "who-fixes-it",
@@ -400,6 +403,126 @@
    "change": 53.3
   }
  ],
+ "cards": [
+  {
+   "company": "SoFi",
+   "complaints": 230,
+   "rate": 406.9,
+   "change": 50.7
+  },
+  {
+   "company": "Bread Financial",
+   "complaints": 3838,
+   "rate": 217.7,
+   "change": 29.7
+  },
+  {
+   "company": "Goldman Sachs",
+   "complaints": 3269,
+   "rate": 164.3,
+   "change": 40.8
+  },
+  {
+   "company": "BMO US",
+   "complaints": 112,
+   "rate": 136.9,
+   "change": -41.8
+  },
+  {
+   "company": "Fifth Third",
+   "complaints": 212,
+   "rate": 125.9,
+   "change": 20.3
+  },
+  {
+   "company": "TD Bank US",
+   "complaints": 1487,
+   "rate": 112.7,
+   "change": 38.3
+  },
+  {
+   "company": "Synchrony",
+   "complaints": 9629,
+   "rate": 104.4,
+   "change": 54.8
+  },
+  {
+   "company": "Barclays US",
+   "complaints": 2867,
+   "rate": 100.2,
+   "change": 65.6
+  },
+  {
+   "company": "Truist",
+   "complaints": 309,
+   "rate": 97.3,
+   "change": 6.2
+  },
+  {
+   "company": "Citibank",
+   "complaints": 12959,
+   "rate": 73.5,
+   "change": 54.0
+  },
+  {
+   "company": "Citizens",
+   "complaints": 130,
+   "rate": 67.7,
+   "change": -6.6
+  },
+  {
+   "company": "Wells Fargo",
+   "complaints": 3787,
+   "rate": 63.7,
+   "change": 43.5
+  },
+  {
+   "company": "Capital One",
+   "complaints": 15943,
+   "rate": 63.3,
+   "change": 31.1
+  },
+  {
+   "company": "U.S. Bank",
+   "complaints": 2083,
+   "rate": 61.8,
+   "change": 42.5
+  },
+  {
+   "company": "Bank of America",
+   "complaints": 6463,
+   "rate": 60.2,
+   "change": 58.2
+  },
+  {
+   "company": "American Express",
+   "complaints": 5999,
+   "rate": 52.7,
+   "change": 24.3
+  },
+  {
+   "company": "PNC",
+   "complaints": 262,
+   "rate": 40.1,
+   "change": 12.5
+  },
+  {
+   "company": "JPMorgan Chase",
+   "complaints": 7585,
+   "rate": 34.7,
+   "change": 25.3
+  },
+  {
+   "company": "USAA",
+   "complaints": 475,
+   "rate": 24.7,
+   "change": 13.9
+  }
+ ],
+ "turned": {
+  "Fifth Third": 38,
+  "BMO US": 32
+ },
  "products": [
   {
    "name": "All except credit reporting",

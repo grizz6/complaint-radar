@@ -161,3 +161,5 @@
 - **A real map (2026-12-15):** the dashboard draws the Census Bureau's state outlines. Clicking a state shows its problems
   against the whole country, and clicking a problem recolors the map. The website and the dashboard now share the chosen
   bank in both directions, and the dashboard works in windows from 736 pixels wide.
+- **New look and card lending (2026-12-15):** one new palette on the website and the dashboard, FDIC card loans as a second
+  yardstick, and more to click: the yardstick, the problem every bank is judged on, and the map's yearly change.

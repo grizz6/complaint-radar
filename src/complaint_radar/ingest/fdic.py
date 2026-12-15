@@ -109,6 +109,43 @@ def api_method(client: PoliteClient) -> list[ProvenanceRecord]:
     return records
 
 
+def card_balances_method(client: PoliteClient) -> list[ProvenanceRecord]:
+    """Credit card loans held by each bank, at the latest quarter end and a year earlier."""
+    RAW.mkdir(parents=True, exist_ok=True)
+    method = _method("card_balances")
+    latest = pl.read_parquet(PROCESSED / "financials.parquet")["REPDTE"].max()
+    quarters = quarter_ends(latest, 5)
+    rows: list[dict] = []
+    total = 0
+    for quarter in (quarters[0], quarters[4]):
+        params = dict(method["params"])
+        params["filters"] = params["filters"].format(quarter=quarter)
+        page, count = paginate(client, method["url"], params)
+        if len(page) != count:
+            raise RuntimeError(f"Card balances: got {len(page)} rows, API reported {count}")
+        rows += page
+        total += count
+    raw_path = RAW / "card_balances.json"
+    raw_path.write_text(json.dumps(rows))
+    df = card_balances(rows)
+    df.write_parquet(PROCESSED / "card_balances.parquet")
+    return [_record(raw_path, method["url"], rows, df, total, "card_balances")]
+
+
+def card_balances(rows: list[dict]) -> pl.DataFrame:
+    """One row per bank and quarter. The FDIC reports thousands of dollars."""
+    return pl.DataFrame(rows, infer_schema_length=None).select(
+        pl.col("CERT").cast(pl.Int64).alias("cert"),
+        pl.col("REPDTE").cast(pl.String).str.strptime(pl.Date, "%Y%m%d").alias("quarter"),
+        (pl.col("LNCRCD").cast(pl.Float64) * 1000).alias("card_balances"),
+    )
+
+
+def fetch_card_balances() -> list[ProvenanceRecord]:
+    with PoliteClient() as client:
+        return run_methods(SOURCE_ID, [("card_balances", lambda: card_balances_method(client))])
+
+
 def fetch() -> list[ProvenanceRecord]:
     with PoliteClient() as client:
         return run_methods(

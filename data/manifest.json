@@ -388,5 +388,18 @@
     "schema_fingerprint": null,
     "notes": "state outlines for the dashboard map, 1:20,000,000",
     "retrieved_at": "2026-12-15T19:46:27Z"
+  },
+  {
+    "source_id": "fdic",
+    "method": "card_balances",
+    "url": "https://api.fdic.gov/banks/financials",
+    "path": "data/raw/fdic/card_balances.json",
+    "bytes": 106248,
+    "sha256": "e093f1fe3bbdcb5e476e1be7f8446cf49ecf04228ef86b889d5ade28a0c2cb0f",
+    "row_count": 1365,
+    "column_count": 3,
+    "schema_fingerprint": "e96f31dbfbea64c7",
+    "notes": "API meta.total=1365",
+    "retrieved_at": "2026-12-15T21:28:53Z"
   }
 ]

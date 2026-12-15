@@ -1,18 +1,19 @@
-/* Each color has one job: coral is a worry, blue is ordinary data, gold is the chosen bank.
+/* Each color has one job: coral is a worry, teal is ordinary data, gold is the chosen bank.
    The Tableau dashboard (dashboards/build_dashboard.py) uses the same colors. */
 :root {
   color-scheme: light;
-  --page: #f5f6fa;
-  --sheet: #ffffff;
-  --ink: #141f3f;
-  --navy: #111c3c;
-  --deep: #17244b;
-  --muted: #5a6580;
-  --rule: #dde2ee;
-  --blue: #2f6bd8;
-  --slate: #a9b4cd;
-  --coral: #dc4a52;
-  --gold: #f0b73a;
+  --page: #eef1ec;
+  --sheet: #fdfdfb;
+  --ink: #17332f;
+  --stage: #0f2f2b;
+  --deep: #15403a;
+  --muted: #566a65;
+  --rule: #d3dcd4;
+  --teal: #0b8c7f;
+  --slate: #adc5bc;
+  --coral: #cf4a35;
+  --gold: #d99a12;
+  --glow: #ffd36b;
   --wide: 72rem;
   --edge: clamp(1.1rem, 4vw, 3rem);
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -25,6 +26,13 @@
 
 * {
   box-sizing: border-box;
+}
+
+/* On dark, each color has a lighter twin. */
+header,
+.lead,
+.ask-open {
+  --gold: var(--glow);
 }
 
 body {
@@ -103,7 +111,7 @@ textarea {
 }
 
 :focus-visible {
-  outline: 2.5px solid var(--blue);
+  outline: 2.5px solid var(--teal);
   outline-offset: 3px;
 }
 
@@ -138,7 +146,7 @@ textarea {
 }
 
 .action:hover {
-  background: #263763;
+  background: #24564f;
 }
 
 .action:disabled {
@@ -149,7 +157,7 @@ textarea {
 /* ---- Top bar and footer */
 
 body > #root > header {
-  background: var(--navy);
+  background: var(--stage);
   color: #ffffff;
 }
 
@@ -184,7 +192,7 @@ nav {
 nav a {
   padding: 0.35rem 0;
   border-bottom: 2px solid transparent;
-  color: #c9d1e6;
+  color: #b5c9c2;
   transition:
     color 160ms,
     border-color 160ms;
@@ -210,7 +218,7 @@ footer {
 
 .lead {
   margin-inline: calc(50% - 50vw);
-  background: var(--navy);
+  background: var(--stage);
   color: #ffffff;
 }
 
@@ -228,7 +236,7 @@ footer {
 
 .opening {
   margin-top: 1rem;
-  color: #c9d1e6;
+  color: #b5c9c2;
 }
 
 fieldset {
@@ -243,7 +251,7 @@ legend {
 
 .switch {
   display: inline-grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   margin-top: 1.75rem;
   padding: 0.25rem;
   border-radius: 0.8rem;
@@ -265,9 +273,10 @@ legend {
 
 .switch span {
   display: block;
-  padding: 0.5rem 1.2rem;
+  padding: 0.5rem 0.9rem;
   border-radius: 0.6rem;
-  color: #c9d1e6;
+  color: #b5c9c2;
+  white-space: nowrap;
   font-weight: 600;
   text-align: center;
   cursor: pointer;
@@ -278,7 +287,7 @@ legend {
 
 .switch input:checked + span {
   background: #ffffff;
-  color: var(--navy);
+  color: var(--stage);
 }
 
 .switch input:focus-visible + span {
@@ -301,7 +310,7 @@ legend {
 
 .lead .company p {
   margin-block: 0.25rem 0.35rem;
-  color: #c9d1e6;
+  color: #b5c9c2;
 }
 
 .scope {
@@ -313,7 +322,7 @@ legend {
 .scope figcaption {
   max-width: 44ch;
   margin: 0.25rem auto 0;
-  color: #aab5d1;
+  color: #9db8af;
   font-size: 0.9375rem;
   text-align: center;
   text-wrap: balance;
@@ -331,7 +340,7 @@ legend {
 
 .radar .ring {
   fill: none;
-  stroke: #2d3d6b;
+  stroke: #2f5a53;
   stroke-width: 2;
 }
 
@@ -359,7 +368,7 @@ legend {
 }
 
 .blip.far:not(.followed) text {
-  fill: #aab5d1;
+  fill: #9db8af;
 }
 
 .blip :is(.reach, .halo) {
@@ -367,16 +376,16 @@ legend {
 }
 
 .blip .dot {
-  fill: #7483aa;
+  fill: #7d978f;
   transition: fill 600ms;
 }
 
 .blip.middle .dot {
-  fill: #6d9bf2;
+  fill: #35ad9b;
 }
 
 .blip.near .dot {
-  fill: #ee656c;
+  fill: #ef6a50;
 }
 
 .blip:hover .halo {
@@ -413,12 +422,12 @@ legend {
 }
 
 .quadrant line {
-  stroke: #c4ccde;
+  stroke: #3f6b63;
   stroke-width: 1.5;
 }
 
 .quadrant .worry {
-  fill: rgb(220 74 82 / 0.08);
+  fill: rgb(239 106 80 / 0.16);
 }
 
 .quadrant .corner {
@@ -472,6 +481,19 @@ legend {
   stroke: none;
 }
 
+/* The second picture sits on a dark stage too, like the main chart of every dashboard page. */
+.quadrant {
+  --ink: #ffffff;
+  --muted: #b5c9c2;
+  --slate: #7d978f;
+  --coral: #ef6a50;
+  --page: var(--stage);
+  --gold: var(--glow);
+  padding: 1.25rem;
+  background: var(--stage);
+  border-radius: 0.9rem;
+}
+
 /* ---- Home: every number, for those who want it */
 
 summary {
@@ -520,7 +542,7 @@ summary {
   width: 1.05rem;
   height: 1.05rem;
   margin: 0;
-  accent-color: var(--blue);
+  accent-color: var(--teal);
 }
 
 .sheet {
@@ -562,7 +584,7 @@ summary {
 .ranking tbody tr.followed {
   position: relative;
   z-index: 1;
-  background: #fdf1d3;
+  background: #fbefcf;
 }
 
 .ranking tbody :is(td, th) {
@@ -603,7 +625,7 @@ summary {
   height: 0.7rem;
   min-width: 2px;
   border-radius: 0.35rem;
-  background: var(--blue);
+  background: var(--teal);
   transition: width 700ms var(--ease);
 }
 
@@ -679,9 +701,9 @@ summary {
 }
 
 .search input:focus {
-  border-color: var(--blue);
+  border-color: var(--teal);
   outline: 0;
-  box-shadow: 0 0 0 4px rgb(47 107 216 / 0.18);
+  box-shadow: 0 0 0 4px rgb(11 140 127 / 0.2);
 }
 
 .found {
@@ -944,7 +966,7 @@ select {
 
 .chart .line {
   fill: none;
-  stroke: var(--blue);
+  stroke: var(--teal);
   stroke-width: 2;
   stroke-linejoin: round;
 }
@@ -960,7 +982,7 @@ select {
 }
 
 .chart .dot {
-  fill: var(--blue);
+  fill: var(--teal);
   stroke: var(--sheet);
   stroke-width: 2;
 }
@@ -1174,9 +1196,9 @@ select {
   border: 0;
   border-radius: 1.5rem;
   background: var(--gold);
-  color: var(--navy);
+  color: var(--stage);
   font-weight: 650;
-  box-shadow: 0 4px 16px rgb(17 28 60 / 0.22);
+  box-shadow: 0 4px 16px rgb(15 47 43 / 0.22);
   cursor: pointer;
   transition: transform 200ms var(--ease);
 }
@@ -1202,7 +1224,7 @@ select {
   overflow: clip;
   border-radius: 1rem;
   background: var(--sheet);
-  box-shadow: 0 16px 48px rgb(17 28 60 / 0.3);
+  box-shadow: 0 16px 48px rgb(15 47 43 / 0.3);
   animation: rise 280ms var(--ease);
 }
 
@@ -1217,7 +1239,7 @@ select {
   align-items: center;
   justify-content: space-between;
   padding: 0.85rem 1.2rem;
-  background: var(--navy);
+  background: var(--stage);
   color: #ffffff;
 }
 
@@ -1230,7 +1252,7 @@ select {
   padding: 0.25rem 0.5rem;
   border: 0;
   background: none;
-  color: #c9d1e6;
+  color: #b5c9c2;
   cursor: pointer;
 }
 
@@ -1281,7 +1303,7 @@ select {
 }
 
 .turns .problem {
-  color: #b0303a;
+  color: #a83a28;
 }
 
 .guess strong {
@@ -1408,6 +1430,11 @@ select {
 }
 
 @media (max-width: 26rem) {
+  .switch span {
+    padding-inline: 0.45rem;
+    font-size: 0.9rem;
+  }
+
   .ranking,
   .ranking thead th {
     font-size: 0.8125rem;
