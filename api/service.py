@@ -90,7 +90,14 @@ def create_app(model_path: Path | None = None) -> FastAPI:
         app.state.classifier = Classifier(path)
         yield
 
-    app = FastAPI(title="Complaint Radar classifier", lifespan=lifespan)
+    # Visitors use the website, so the automatic API pages stay off.
+    app = FastAPI(
+        title="Complaint Radar classifier",
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=WEBSITES,
