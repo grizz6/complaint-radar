@@ -209,7 +209,7 @@ test("the classifier shows its answer, how sure it is and its clues", async () =
   expect(text).toContain("<1%");
   expect(screen.getByText("escrow")).toBeTruthy();
   // The text travels in the body, never in the address, where servers would log it.
-  const [url, options] = ask.mock.calls[0]!;
+  const [url, options] = ask.mock.calls.at(-1)!;
   expect(url.endsWith("/classify")).toBe(true);
   expect(JSON.parse(options.body as string)).toEqual({ text: COMPLAINT });
 });
@@ -223,11 +223,12 @@ test("an unsure answer is left to a person", async () => {
 });
 
 test("a very short complaint is not sent", () => {
-  const ask = vi.fn();
+  const ask = vi.fn(async (_url: string) => Response.json({ status: "ready" }));
   vi.stubGlobal("fetch", ask);
   submit("Bad bank");
   expect(screen.getByText(/Write at least a sentence/)).toBeTruthy();
-  expect(ask).not.toHaveBeenCalled();
+  // Opening the page wakes the server, but the text itself stays here.
+  expect(ask.mock.calls.map(([url]) => new URL(url).pathname)).toEqual(["/health"]);
 });
 
 test("a service that does not answer says what to do", async () => {

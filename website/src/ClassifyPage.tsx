@@ -52,7 +52,11 @@ export function ClassifyPage() {
   const request = useRef<AbortController | null>(null);
   const letters = text.match(/\p{L}/gu)?.length ?? 0;
 
-  useEffect(() => () => request.current?.abort(), []);
+  useEffect(() => {
+    // The free server sleeps when it is not used. Waking it now saves the visitor a wait later.
+    fetch(`${API}/health`).catch(() => {});
+    return () => request.current?.abort();
+  }, []);
 
   async function ask(event: FormEvent) {
     event.preventDefault();

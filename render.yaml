@@ -1,0 +1,28 @@
+# The free server for the website's classifier page (https://render.com/docs/blueprint-spec).
+services:
+  - type: web
+    name: complaint-radar-api
+    runtime: python
+    plan: free
+    region: ohio
+    rootDir: api
+    # The model is not in the repository. It is downloaded and checked before it is ever opened.
+    buildCommand: >-
+      uv sync --locked --no-dev &&
+      curl -fsSL -o svm.joblib $MODEL_URL &&
+      echo "$MODEL_SHA256  svm.joblib" | sha256sum --check
+    startCommand: .venv/bin/uvicorn service:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.14.10
+      - key: MODEL_PATH
+        value: svm.joblib
+      - key: MODEL_URL
+        value: https://github.com/grizz6/complaint-radar/releases/download/website-files/svm.joblib
+      - key: MODEL_SHA256
+        value: 5d25ee90e9d19b557bda29e5178232311c6ec036d20ab7f010e3f27276d00ba7
+      # One small processor: extra threads would only use memory.
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"
