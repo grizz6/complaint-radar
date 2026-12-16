@@ -49,34 +49,37 @@ function Search({
   const shown = names
     .filter((n) => !typed || n.toLowerCase().includes(typed) || nicknamed.includes(n))
     .sort((a, b) => starts(b, typed) - starts(a, typed));
+  const most = Math.max(1, ...names.map((n) => total(companies, n)));
   return (
     <main className="page">
-      <h1>Look up a bank</h1>
-      <p className="intro">
-        {unknown
-          ? "That company is not in the data. Try a name below."
-          : "See how many complaints it gets for its size, whether that is rising, and how often people get something back."}
-      </p>
-      <form
-        className="search"
-        role="search"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (shown[0]) location.hash = companyLink(shown[0]);
-        }}
-      >
-        <label className="unseen" htmlFor="bank">
-          Bank or lender
-        </label>
-        <input
-          id="bank"
-          type="search"
-          autoComplete="off"
-          placeholder="Try Chase or Synchrony"
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-        />
-      </form>
+      <div className="block">
+        <h1>Find your bank</h1>
+        <p className="intro">
+          {unknown
+            ? "That company is not in the data. Try a name below."
+            : "See how many complaints it gets for its size, whether that is rising, and how often people get something back."}
+        </p>
+        <form
+          className="search"
+          role="search"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (shown[0]) location.hash = companyLink(shown[0]);
+          }}
+        >
+          <label className="unseen" htmlFor="bank">
+            Bank or lender
+          </label>
+          <input
+            id="bank"
+            type="search"
+            autoComplete="off"
+            placeholder="Try Chase or Synchrony"
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+          />
+        </form>
+      </div>
       <p className="note found" role="status">
         {typed ? `${shown.length} of ${names.length}` : names.length} banks and lenders, with their
         complaints in 12 months
@@ -88,12 +91,15 @@ function Search({
               <a href={companyLink(n)}>
                 {n}
                 <span>{whole(total(companies, n))}</span>
+                <i style={{ width: `${(total(companies, n) / most) * 100}%` }} aria-hidden="true" />
               </a>
             </li>
           ))}
         </ul>
       ) : (
-        <p>No bank here matches "{text.trim()}". The site covers {names.length} large ones.</p>
+        <p>
+          No bank here matches "{text.trim()}". The site covers {names.length} large ones.
+        </p>
       )}
     </main>
   );
@@ -105,7 +111,11 @@ const starts = (name: string, typed: string) =>
 const total = (companies: Companies, name: string) =>
   (companies[name]?.products ?? []).reduce((sum, row) => sum + row.complaints, 0);
 
-function Details({ name, summary, companies }: Omit<Props, "slug" | "onChoose"> & { name: string }) {
+function Details({
+  name,
+  summary,
+  companies,
+}: Omit<Props, "slug" | "onChoose"> & { name: string }) {
   const { history, products } = companies[name] ?? { history: [], products: [] };
   const reply = summary.responses.find((row) => row.company === name);
   const sum = total(companies, name);
@@ -114,15 +124,17 @@ function Details({ name, summary, companies }: Omit<Props, "slug" | "onChoose"> 
 
   return (
     <main className="page" key={name}>
-      <p className="crumbs">
-        <a href="#/company">All banks</a>
-        <a href={compareLink([name])}>Compare</a>
-        {place(ranked(summary, "all_per_billion_deposits", "size"), name) > 0 && (
-          <a href={radarLink(name)}>See it on the radar</a>
-        )}
-      </p>
-      <h1>{name}</h1>
-      <p className="intro">{verdict(summary, name)}</p>
+      <div className="block">
+        <p className="crumbs">
+          <a href="#/company">All banks</a>
+          <a href={compareLink([name])}>Compare it</a>
+          {place(ranked(summary, "all_per_billion_deposits", "size"), name) > 0 && (
+            <a href={radarLink(name)}>See where it ranks</a>
+          )}
+        </p>
+        <h1>{name}</h1>
+        <p className="intro">{verdict(summary, name)}</p>
+      </div>
 
       <section className="strips" aria-label={`${name} among the others`}>
         {scales(summary, measure, [name]).map((scale) => (
@@ -130,67 +142,70 @@ function Details({ name, summary, companies }: Omit<Props, "slug" | "onChoose"> 
         ))}
       </section>
 
-      <section>
-        <h2>When</h2>
-        <p className="note">
-          {jumps.length > 0 ? (
-            <>
-              Complaints each month, without credit reporting.{" "}
-              <span className="key" aria-hidden="true" /> marks an unusual jump: at least 1.5 times
-              the expected number, and at least 50 more.
-            </>
-          ) : (
-            "Complaints each month, without credit reporting. No month was an unusual jump."
-          )}
-        </p>
-        <MonthlyChart company={name} history={history} />
-        {jumps.length > 0 && (
-          <details>
-            <summary>
-              {jumps.length} unusual {jumps.length === 1 ? "jump" : "jumps"} since{" "}
-              {month(history[0]!.month)}
-            </summary>
-            <table className="plain">
-              <thead>
-                <tr>
-                  <th scope="col">Month</th>
-                  <th scope="col">Complaints</th>
-                  <th scope="col">Expected</th>
-                  <th scope="col">Rose most</th>
-                  <th scope="col">Other companies that jumped</th>
-                </tr>
-              </thead>
-              <tbody>
-                {jumps.map((row) => (
-                  <tr key={row.month}>
-                    <th scope="row">{month(row.month)}</th>
-                    <td>{whole(row.complaints)}</td>
-                    <td>{whole(row.expected)}</td>
-                    <td>{row.main_product}</td>
-                    <td>{row.companies_jumping - 1}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </details>
-        )}
-      </section>
-
-      <section>
-        <h2>What about</h2>
-        <p className="note">
-          {whole(sum)} complaints from {month(summary.period_start)} to {month(summary.period_end)}.
-        </p>
-        <div className="exhibit">
-          <Bars rows={topProducts(products, sum)} caption="Complaints by product" />
-        </div>
-        {reply && (
+      <div className="pair">
+        <section>
+          <h2>Complaints over time</h2>
           <p className="note">
-            It answered {share(reply.on_time_pct)} of complaints on time. The federal data does not
-            say how many days a reply took.
+            {jumps.length > 0 ? (
+              <>
+                Complaints each month, without credit reporting.{" "}
+                <span className="key" aria-hidden="true" /> marks an unusual jump: at least 1.5
+                times the expected number, and at least 50 more.
+              </>
+            ) : (
+              "Complaints each month, without credit reporting. No month was an unusual jump."
+            )}
           </p>
-        )}
-      </section>
+          <MonthlyChart company={name} history={history} />
+          {jumps.length > 0 && (
+            <details>
+              <summary>
+                {jumps.length} unusual {jumps.length === 1 ? "jump" : "jumps"} since{" "}
+                {month(history[0]!.month)}
+              </summary>
+              <table className="plain">
+                <thead>
+                  <tr>
+                    <th scope="col">Month</th>
+                    <th scope="col">Complaints</th>
+                    <th scope="col">Expected</th>
+                    <th scope="col">Rose most</th>
+                    <th scope="col">Other companies that jumped</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {jumps.map((row) => (
+                    <tr key={row.month}>
+                      <th scope="row">{month(row.month)}</th>
+                      <td>{whole(row.complaints)}</td>
+                      <td>{whole(row.expected)}</td>
+                      <td>{row.main_product}</td>
+                      <td>{row.companies_jumping - 1}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </details>
+          )}
+        </section>
+
+        <section>
+          <h2>What people complain about</h2>
+          <p className="note">
+            {whole(sum)} complaints from {month(summary.period_start)} to{" "}
+            {month(summary.period_end)}.
+          </p>
+          <div className="exhibit">
+            <Bars rows={topProducts(products, sum)} caption="Complaints by product" />
+          </div>
+          {reply && (
+            <p className="note">
+              It answered {share(reply.on_time_pct)} of complaints on time. The federal data does
+              not say how many days a reply took.
+            </p>
+          )}
+        </section>
+      </div>
     </main>
   );
 }

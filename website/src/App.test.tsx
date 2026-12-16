@@ -3,13 +3,14 @@ import { afterEach, expect, test, vi } from "vitest";
 import { App } from "./App";
 import bearings from "./bearings.json";
 import { answer, readsLikeComplaint } from "./ask";
-import { AskBox } from "./AskBox";
+import { AskBar, AskBox, AskButton } from "./AskBox";
 import { CompanyPage } from "./CompanyPage";
 import { ComparePage } from "./ComparePage";
 import dashboard from "./dashboard.json";
 import { DashboardPage } from "./DashboardPage";
 import { change, ordinal, rate, share, type Companies, type Ranking, type Summary } from "./data";
 import { Home } from "./Home";
+import { Marked, Sorter } from "./Model";
 import type { Viz } from "./tableau";
 import { field, verdict } from "./standing";
 import { ticks } from "./MonthlyChart";
@@ -192,7 +193,7 @@ test("the dashboard is loaded once, follows the site and tells it what was click
   expect(workbook.activateSheetAsync).toHaveBeenCalledWith("What and where");
   expect(workbook.changeParameterValueAsync).toHaveBeenCalledWith("Company", "Ally");
   expect(container.querySelector("tableau-viz")).toBe(viz);
-  expect(screen.getByRole("link", { name: "Look up a bank" }).getAttribute("href")).toBe("#/company");
+  expect(screen.getByRole("link", { name: "Find a bank" }).getAttribute("href")).toBe("#/company");
 
   // A click inside Tableau comes back with the name the rest of the site uses.
   const parameter = { name: "Company", currentValue: { value: "Rocket Mortgage" } };
@@ -450,8 +451,12 @@ test("a pasted complaint is told apart from a question", () => {
 });
 
 function openBox(question: string) {
-  render(<AskBox route={{ page: "home", slug: null }} summary={real} companies={records} />);
-  fireEvent.click(screen.getByRole("button", { name: "Ask a question" }));
+  render(
+    <AskBox route={{ page: "home", slug: null }} data={{ summary: real, companies: records }}>
+      <AskButton />
+    </AskBox>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Ask the data" }));
   fireEvent.change(screen.getByLabelText("Your question"), { target: { value: question } });
   fireEvent.click(screen.getByRole("button", { name: "Ask" }));
 }
@@ -492,8 +497,8 @@ test("a complaint is sent only after the visitor agrees", async () => {
   vi.stubGlobal("fetch", send);
   openBox(COMPLAINT);
   expect(send).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Find its product" }));
-  expect(await screen.findByText("Mortgage")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Name the problem" }));
+  expect(await screen.findByText("Mortgage", { selector: "strong" })).toBeTruthy();
   expect(screen.getByRole("dialog").textContent).toContain("93% sure");
   // The text travels in the body, never in the address, where servers would log it.
   const [url, options] = send.mock.calls[0]!;
@@ -504,6 +509,82 @@ test("a complaint is sent only after the visitor agrees", async () => {
 test("a classifier that does not answer says what to do", async () => {
   vi.stubGlobal("fetch", () => Promise.reject(new TypeError("Failed to fetch")));
   openBox(COMPLAINT);
-  fireEvent.click(screen.getByRole("button", { name: "Find its product" }));
+  fireEvent.click(screen.getByRole("button", { name: "Name the problem" }));
   expect(await screen.findByText(/Wait a minute, then try again/)).toBeTruthy();
+});
+
+test("a question asked in the page opens the panel with its answer", () => {
+  render(
+    <AskBox route={{ page: "home", slug: null }} data={{ summary: real, companies: records }}>
+      <AskBar />
+    </AskBox>,
+  );
+  expect(screen.queryByRole("dialog")).toBeNull();
+  fireEvent.change(screen.getByLabelText(/Ask about a bank/), {
+    target: { value: "How is Chase doing?" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+  expect(screen.getByRole("dialog").textContent).toContain("9,000 complaints in 12 months");
+  fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("the model section names the problem, marks the clues and says what usually happens", async () => {
+  const send = vi.fn(async (url: string, _options?: RequestInit) =>
+    url.endsWith("/health")
+      ? Response.json({ status: "ready" })
+      : Response.json({
+          guesses: [
+            { product: "Mortgage", chance: 0.93 },
+            { product: "Debt collection", chance: 0.04 },
+            { product: "Credit card", chance: 0.02 },
+            { product: "Student loan", chance: 0.01 },
+          ],
+          clues: ["escrow", "property taxes"],
+        }),
+  );
+  vi.stubGlobal("fetch", send);
+  const { container } = render(<Sorter />);
+  fireEvent.click(screen.getByRole("button", { name: "Escrow jumped" }));
+  // Choosing an example only wakes the server. The text goes out when the visitor asks for it.
+  expect(send.mock.calls.map(([url]) => url.split("/").pop())).toEqual(["health"]);
+  fireEvent.click(screen.getByRole("button", { name: "Read it" }));
+  expect(await screen.findByText("Mortgage", { selector: "strong" })).toBeTruthy();
+  expect([...container.querySelectorAll("mark")].map((m) => m.textContent)).toEqual([
+    "escrow",
+    "property taxes",
+  ]);
+  expect(container.querySelectorAll(".guess tr")).toHaveLength(3);
+  const usual = dashboard.outcomes.find((o) => o.product === "Mortgage")!;
+  expect(container.querySelector(".usual")!.textContent).toContain(`${usual.fixed.toFixed(0)}%`);
+  // New words make the old answer wrong, so it goes away.
+  fireEvent.click(screen.getByRole("button", { name: "Charged twice" }));
+  expect(container.querySelector(".guess")).toBeNull();
+});
+
+test("clues are marked as whole words, and odd characters in them do no harm", () => {
+  const { container } = render(
+    <p>
+      <Marked text="The card (my Card) was discarded." clues={["card", "a+b("]} />
+    </p>,
+  );
+  expect([...container.querySelectorAll("mark")].map((m) => m.textContent)).toEqual(["card", "Card"]);
+});
+
+test("every kind of complaint the model knows has a usual outcome", () => {
+  expect(dashboard.outcomes).toHaveLength(11);
+});
+
+test("the menu and the footer lead to all four pages", async () => {
+  vi.stubGlobal("fetch", async () => new Response("", { status: 404 }));
+  render(<App />);
+  for (const menu of ["Pages", "Pages, again"]) {
+    const links = within(screen.getByRole("navigation", { name: menu })).getAllByRole("link");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "#/",
+      "#/company",
+      "#/compare",
+      "#/dashboard",
+    ]);
+  }
 });

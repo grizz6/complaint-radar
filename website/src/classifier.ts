@@ -7,6 +7,8 @@ export interface Guess {
   clues: string[];
   /** How often the model was right on the main test when it was this sure (docs/classifier.md). */
   right: number;
+  /** The three likeliest products, best first. */
+  top: { product: string; chance: number }[];
 }
 
 const TESTED = [
@@ -21,6 +23,11 @@ const SHORT_NAMES: Record<string, string> = {
   "Money transfer, virtual currency, or money service": "Money transfer or virtual currency",
   "Payday loan, title loan, personal loan, or advance loan": "Payday, title or personal loan",
 };
+
+/** The server sleeps when nobody uses it. This starts it while someone is still writing. */
+export function wake(): void {
+  fetch(`${API}/health`).catch(() => {});
+}
 
 /** Sends a complaint to the classifier. Throws an error a visitor can read. */
 export async function findProduct(text: string): Promise<Guess> {
@@ -38,12 +45,16 @@ export async function findProduct(text: string): Promise<Guess> {
   const body = await response.json();
   if (!response.ok)
     throw new Error(typeof body.detail === "string" ? body.detail : "Shorten the text.");
-  const [first] = body.guesses as { product: string; chance: number }[];
+  const top = (body.guesses as Guess["top"])
+    .slice(0, 3)
+    .map(({ product, chance }) => ({ product: SHORT_NAMES[product] ?? product, chance }));
+  const [first] = top;
   if (!first) throw new Error("The classifier had no answer for this text.");
   return {
-    product: SHORT_NAMES[first.product] ?? first.product,
+    product: first.product,
     chance: first.chance,
     clues: body.clues,
     right: TESTED.find((band) => first.chance >= band.sure)!.right,
+    top,
   };
 }

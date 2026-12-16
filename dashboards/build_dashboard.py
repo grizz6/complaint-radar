@@ -432,7 +432,25 @@ def for_website(con: duckdb.DuckDBPyConnection) -> dict[str, list[dict]]:
             """SELECT company, complaints, round(rate, 1) AS rate, round(change * 100, 1) AS change
                FROM cards WHERE size_rank IS NOT NULL ORDER BY size_rank"""
         ),
-        "turned": TURNED,
+        # What usually happens to each kind of complaint, shown beside the classifier's answer.
+        "outcomes": rows(
+            f"""WITH shares AS (
+                    SELECT product_category AS product, company,
+                           sum(closed_complaints) AS closed, sum(closed_with_relief) AS fixed
+                    FROM {mart("company_monthly")}, (SELECT DISTINCT period_start, period_end FROM ranked)
+                    WHERE month_received BETWEEN period_start AND period_end GROUP BY ALL
+                ), best AS (
+                    SELECT product, company, round(100 * fixed / closed, 1) AS share,
+                           row_number() OVER (PARTITION BY product ORDER BY fixed / closed DESC) AS place,
+                           count(*) OVER (PARTITION BY product) AS companies
+                    FROM shares WHERE closed >= 100
+                )
+                SELECT s.product, round(100 * sum(s.fixed) / sum(s.closed), 1) AS fixed,
+                       sum(s.closed)::INT AS closed, any_value(b.company) AS best,
+                       any_value(b.share) AS best_share, any_value(b.companies) AS companies
+                FROM shares AS s LEFT JOIN best AS b ON b.product = s.product AND b.place = 1
+                GROUP BY s.product ORDER BY closed DESC"""
+        ),
         "products": rows(
             """SELECT "Product" AS name, round("Per 100,000", 3) AS rate,
                       "Complaints" AS complaints, round("Change" * 100, 1) AS change

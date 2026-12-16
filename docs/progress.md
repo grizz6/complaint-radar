@@ -163,3 +163,5 @@
   bank in both directions, and the dashboard works in windows from 736 pixels wide.
 - **New look and card lending (2026-12-15):** one new palette on the website and the dashboard, FDIC card loans as a second
   yardstick, and more to click: the yardstick, the problem every bank is judged on, and the map's yearly change.
+- **Website redesign (2026-12-15):** new colors and layout, plainer menu names, a footer that stays at the bottom, a large
+  bar to ask in, and a section where the classifier reads a complaint and shows what decided its answer.

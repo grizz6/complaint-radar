@@ -519,10 +519,96 @@
    "change": 13.9
   }
  ],
- "turned": {
-  "Fifth Third": 38,
-  "BMO US": 32
- },
+ "outcomes": [
+  {
+   "product": "Credit card",
+   "fixed": 28.1,
+   "closed": 78413,
+   "best": "Bread Financial",
+   "best_share": 47.3,
+   "companies": 20
+  },
+  {
+   "product": "Checking or savings account",
+   "fixed": 22.5,
+   "closed": 62788,
+   "best": "Huntington",
+   "best_share": 46.5,
+   "companies": 23
+  },
+  {
+   "product": "Credit reporting",
+   "fixed": 20.1,
+   "closed": 59786,
+   "best": "U.S. Bank",
+   "best_share": 50.6,
+   "companies": 29
+  },
+  {
+   "product": "Debt collection",
+   "fixed": 26.1,
+   "closed": 31467,
+   "best": "Citibank",
+   "best_share": 65.4,
+   "companies": 21
+  },
+  {
+   "product": "Mortgage",
+   "fixed": 7.4,
+   "closed": 15101,
+   "best": "Huntington",
+   "best_share": 38.6,
+   "companies": 16
+  },
+  {
+   "product": "Vehicle loan or lease",
+   "fixed": 17.7,
+   "closed": 9387,
+   "best": "Huntington",
+   "best_share": 35.9,
+   "companies": 14
+  },
+  {
+   "product": "Money transfer or virtual currency",
+   "fixed": 12.5,
+   "closed": 8365,
+   "best": "TD Bank US",
+   "best_share": 32.7,
+   "companies": 15
+  },
+  {
+   "product": "Student loan",
+   "fixed": 0.5,
+   "closed": 3929,
+   "best": "SoFi",
+   "best_share": 8.6,
+   "companies": 2
+  },
+  {
+   "product": "Prepaid card",
+   "fixed": 42.8,
+   "closed": 2367,
+   "best": "Fifth Third",
+   "best_share": 63.0,
+   "companies": 4
+  },
+  {
+   "product": "Payday, title or personal loan",
+   "fixed": 16.1,
+   "closed": 2013,
+   "best": "Bread Financial",
+   "best_share": 36.7,
+   "companies": 6
+  },
+  {
+   "product": "Debt or credit management",
+   "fixed": 16.0,
+   "closed": 430,
+   "best": null,
+   "best_share": null,
+   "companies": null
+  }
+ ],
  "products": [
   {
    "name": "All except credit reporting",

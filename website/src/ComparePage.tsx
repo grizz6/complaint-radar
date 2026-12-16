@@ -35,23 +35,25 @@ export function ComparePage({ summary, companies, slugs }: Props) {
 
   return (
     <main className="page">
-      <h1>Compare banks</h1>
-      <div className="pickers">
-        {Array.from({ length: boxes }, (_, i) => (
-          <label className="picker" key={i}>
-            <span>{["First", "Second", "Third"][i]} company</span>
-            <select value={chosen[i] ?? ""} onChange={(event) => choose(i, event.target.value)}>
-              {(i > 0 || !chosen[i]) && (
-                <option value="">{chosen[i] ? "Remove" : "Add a company"}</option>
-              )}
-              {names
-                .filter((n) => n === chosen[i] || !chosen.includes(n))
-                .map((n) => (
-                  <option key={n}>{n}</option>
-                ))}
-            </select>
-          </label>
-        ))}
+      <div className="block">
+        <h1>Compare banks side by side</h1>
+        <div className="pickers">
+          {Array.from({ length: boxes }, (_, i) => (
+            <label className="picker" key={i}>
+              <span>{["First", "Second", "Third"][i]} company</span>
+              <select value={chosen[i] ?? ""} onChange={(event) => choose(i, event.target.value)}>
+                {(i > 0 || !chosen[i]) && (
+                  <option value="">{chosen[i] ? "Remove" : "Add a company"}</option>
+                )}
+                {names
+                  .filter((n) => n === chosen[i] || !chosen.includes(n))
+                  .map((n) => (
+                    <option key={n}>{n}</option>
+                  ))}
+              </select>
+            </label>
+          ))}
+        </div>
       </div>
 
       <section className="strips" aria-label="Side by side">
@@ -61,19 +63,21 @@ export function ComparePage({ summary, companies, slugs }: Props) {
       </section>
 
       <section>
-        <h2>When</h2>
+        <h2>Complaints over time</h2>
         <p className="note">
           Each chart has its own scale, so compare the shapes, not the heights. Credit reporting is
           left out. <span className="key" aria-hidden="true" /> marks an unusual jump.
         </p>
-        {chosen.map((name) => (
-          <div className="panel" key={name}>
-            <h3>
-              <a href={companyLink(name)}>{name}</a>
-            </h3>
-            <MonthlyChart company={name} history={companies[name]?.history ?? []} height={180} />
-          </div>
-        ))}
+        <div className="panels">
+          {chosen.map((name) => (
+            <div className="panel" key={name}>
+              <h3>
+                <a href={companyLink(name)}>{name}</a>
+              </h3>
+              <MonthlyChart company={name} history={companies[name]?.history ?? []} height={200} />
+            </div>
+          ))}
+        </div>
       </section>
     </main>
   );
