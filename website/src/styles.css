@@ -1689,6 +1689,21 @@ select {
     display: none;
   }
 
+  /* Moved from below the dot: 37 is the gap above plus the gap below, 13 centers the line. */
+  .blip.name[data-side="above"] text {
+    transform: translateY(calc(-2 * var(--size) - 37px));
+  }
+
+  .blip.name[data-side="left"] text {
+    text-anchor: end;
+    transform: translate(calc(-1 * var(--size) - 12px), calc(-1 * var(--size) - 13px));
+  }
+
+  .blip.name[data-side="right"] text {
+    text-anchor: start;
+    transform: translate(calc(var(--size) + 12px), calc(-1 * var(--size) - 13px));
+  }
+
   .quadrant {
     width: calc(100% + 1rem);
     margin-inline: -0.5rem;

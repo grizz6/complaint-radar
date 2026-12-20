@@ -1,13 +1,19 @@
+import type { CSSProperties } from "react";
 import bearings from "./bearings.json";
 import { ordinal } from "./data";
 
 const RADIUS = 440;
+
+/** Where a name goes on a phone, where the usual place below its dot would cover a neighbor. */
+export type Side = "above" | "left" | "right";
 const RINGS = [5, 10, 15];
 
 interface Props {
   rows: { company: string; complaints: number }[];
   /** Degrees to turn a company whose name would otherwise cover another. */
   turned?: Record<string, number>;
+  /** On a phone, names are larger: these companies show theirs beside or above the dot. */
+  sides?: Record<string, Side>;
   followed: string;
   onFollow: (company: string) => void;
 }
@@ -16,7 +22,7 @@ interface Props {
  * Each company keeps one direction. Only its distance changes: the closer to the center, the
  * higher its place. Screen readers and keyboards use the list below, which holds the same facts.
  */
-export function Radar({ rows, turned = {}, followed, onFollow }: Props) {
+export function Radar({ rows, turned = {}, sides = {}, followed, onFollow }: Props) {
   const most = Math.max(...rows.map((row) => row.complaints));
   const blips = rows
     .map((row, index) => {
@@ -55,7 +61,12 @@ export function Radar({ rows, turned = {}, followed, onFollow }: Props) {
       ))}
       {/* Names come last, so no dot can cover one. */}
       {blips.map(({ row, size, look, style }) => (
-        <g key={row.company} className={`blip name ${look}`} style={style}>
+        <g
+          key={row.company}
+          className={`blip name ${look}`}
+          data-side={sides[row.company]}
+          style={{ ...style, "--size": `${size}px` } as CSSProperties}
+        >
           <text y={size + 25}>{row.company.replace(/ \(.*\)$/, "")}</text>
         </g>
       ))}
