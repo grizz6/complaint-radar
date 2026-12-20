@@ -14,6 +14,8 @@ Each page has one main chart. Clicking a mark in it changes everything beside it
 | Who fixes it | Synchrony, Barclays US, PNC, USAA and M&T Bank rise faster than the middle bank and fix less | A bank or a problem | What its customers report, and how often every bank fixes that problem |
 | What and where | Georgia files 392 complaints per 100,000 people, six times the rate in Vermont | A state, a problem, or a button that shows the yearly change | The state's problems against the whole country, and the colors of the map |
 
+On the website the same three pages are labeled Who stands out, Who puts it right and US map.
+
 ## How the pieces connect
 
 - **The yardstick matters.** By deposits, Synchrony is 2nd and Goldman Sachs 15th. Weigh credit card complaints by the card

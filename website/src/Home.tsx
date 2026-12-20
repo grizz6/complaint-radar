@@ -14,7 +14,7 @@ import dashboard from "./dashboard.json";
 import { AskBar } from "./AskBox";
 import { Sorter } from "./Model";
 import { Quadrant, signed } from "./Quadrant";
-import { Radar } from "./Radar";
+import { Radar, type Side } from "./Radar";
 import { RankingTable } from "./RankingTable";
 import { companyLink, dashboardLink, slugOf } from "./routes";
 import { field } from "./standing";
@@ -36,6 +36,13 @@ const TURNED: Record<View, Record<string, number>> = {
   },
   size: { "Bread Financial": -15, Ally: 2, "Fifth Third": 1 },
   cards: { "TD Bank US": -12, Synchrony: 5 },
+};
+// On a phone the names are larger, so these move beside their dots. Found by trying every placement
+// of the names a phone shows, at widths from 320 to 576 pixels.
+const SIDES: Record<View, Record<string, Side>> = {
+  count: { "Bank of America": "right", Citibank: "left", "JPMorgan Chase": "right" },
+  size: { Synchrony: "left" },
+  cards: {},
 };
 const VIEWS: { id: View; name: string }[] = [
   { id: "count", name: "By count" },
@@ -123,6 +130,7 @@ export function Home({
             <Radar
               rows={view === "cards" ? CARDS : view === "count" ? byCount : bySize}
               turned={TURNED[view]}
+              sides={SIDES[view]}
               followed={company}
               onFollow={follow}
             />

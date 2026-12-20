@@ -10,6 +10,7 @@ import dashboard from "./dashboard.json";
 import { DashboardPage } from "./DashboardPage";
 import { change, ordinal, rate, share, type Companies, type Ranking, type Summary } from "./data";
 import { Home } from "./Home";
+import { Radar } from "./Radar";
 import { Marked, Sorter } from "./Model";
 import type { Viz } from "./tableau";
 import { field, verdict } from "./standing";
@@ -110,6 +111,27 @@ test("on the radar, a higher place is closer to the center", () => {
   expect(far("Giant Bank")).toBeLessThan(far("Small Bank"));
   fireEvent.click(screen.getByLabelText("By deposits"));
   expect(far("Small Bank")).toBeLessThan(far("Giant Bank"));
+});
+
+test("on a phone, a name can move beside its dot so it covers no neighbor", () => {
+  const { container } = render(
+    <Radar
+      rows={[
+        { company: "Giant Bank", complaints: 900 },
+        { company: "Small Bank", complaints: 100 },
+      ]}
+      sides={{ "Giant Bank": "right" }}
+      followed="Small Bank"
+      onFollow={() => {}}
+    />,
+  );
+  const name = (company: string) =>
+    [...container.querySelectorAll<SVGGElement>(".blip.name")].find(
+      (group) => group.textContent === company,
+    )!;
+  expect(name("Giant Bank").dataset.side).toBe("right");
+  expect(name("Small Bank").dataset.side).toBeUndefined();
+  expect(name("Giant Bank").style.getPropertyValue("--size")).toMatch(/^\d+(\.\d+)?px$/);
 });
 
 test("every ranked company has its own direction on the radar", () => {

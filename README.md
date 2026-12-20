@@ -27,7 +27,7 @@ account. The [dashboard guide](docs/dashboard.md) explains every chart and where
 | 3 | Tableau dashboard | [Live](https://public.tableau.com/views/ComplaintRadar_17972048001850/Theradar) |
 | 4 | [Complaint classifier](docs/classifier.md) and [unusual jumps in complaints](docs/jumps.md) per company | Done |
 | 5 | [Statistical study](docs/form_change.md): did the new complaint form in August 2023 shift the numbers? | Done |
-| 6 | Public website with bank lookup, an ask box and a live classifier | [Live](https://complaint-radar-site.onrender.com); daily data updates still to come |
+| 6 | Public website with bank lookup, an ask box and a live classifier | [Live](https://complaint-radar-site.onrender.com); numbers refreshed by hand until the daily copy is switched on |
 
 Details: [progress](docs/progress.md), [architecture](docs/architecture.md),
 [decisions](docs/decisions.md), [data profile](docs/data_profile.md),
@@ -88,11 +88,12 @@ Data files are never committed. Tests that need the local samples skip when they
 | `src/complaint_radar/` | Ingestion, validation, profiling and company matching code |
 | `sources.yaml` | Registry of every data source, URL and acquisition method |
 | `data/` | Local data, never uploaded except small Parquet samples and the provenance record |
-| `infra/` | AWS infrastructure as code (CDK, Python), starting with the cost alarms |
+| `infra/` | AWS infrastructure as code (CDK, Python): cost alarms, access, storage and the daily job |
 | `dbt/` | SQL models and their tests, with their own Python environment |
 | `dashboards/` | Builds the Tableau dashboard from the result tables |
 | `website/` | The public website (React), with its own packages |
 | `api/` | The classifier service behind the website (FastAPI), with its own environment |
+| `.github/workflows/` | Checks on every change, and the daily copy of results to the website |
 | `render.yaml` | Setup of the website and the free server that runs the classifier service, both on Render |
 | `docs/` | Progress log, data access log, data profile and decisions |
 
