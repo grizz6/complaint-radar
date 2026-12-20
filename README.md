@@ -45,42 +45,6 @@ All sources are free, public US government data.
 | BankFind Suite | FDIC | Bank assets, deposits and holding companies |
 | American Community Survey | US Census Bureau | State population |
 
-## Setup
-
-Requires [uv](https://docs.astral.sh/uv/) and Python 3.12 or newer.
-
-```bash
-uv sync
-git config core.hooksPath .githooks   # once per fresh clone: enables the commit identity guard
-uv run pytest
-uv run complaint-radar fetch --all      # downloads about 1.7 GB; needs about 20 GB free while converting
-uv run complaint-radar validate --all
-uv run complaint-radar profile --all    # also writes local samples used by some tests
-uv run complaint-radar crosswalk
-```
-
-To build and test the SQL models on the small samples in the repository:
-
-```bash
-cd dbt && mkdir -p target && DBT_DATA=samples uv run dbt build --profiles-dir .
-```
-
-To see the website, build the SQL models on the full data, then:
-
-```bash
-uv run complaint-radar website-data
-cd website && npm ci && npm run dev
-```
-
-Reading a pasted complaint in the ask box also needs the trained model (see the [classifier report](docs/classifier.md#reproducing-it)) and its
-service, in a second terminal:
-
-```bash
-cd api && uv run uvicorn service:app --port 8000
-```
-
-Data files are never committed. Tests that need the local samples skip when they are absent.
-
 ## Project layout
 
 | Path | Contents |
