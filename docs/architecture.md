@@ -22,6 +22,21 @@ flowchart LR
     P --> T["Tableau dashboard (Phase 3)<br/>and website (Phase 6)"]
 ```
 
+## Website
+
+```mermaid
+flowchart LR
+    P[("S3 processed/<br/>four result tables")] -->|"GitHub Actions, daily<br/>read-only key"| J["Two small data files"]
+    J --> R["GitHub release<br/>website-files"]
+    R -->|"Render deploy hook"| S["Website on Render<br/>static files, free"]
+    M["Trained classifier<br/>(same release)"] --> C["Classifier service on Render<br/>free plan, sleeps when idle"]
+    S -->|"complaint text"| C
+```
+
+The website reads two small data files instead of querying AWS, so it costs nothing to serve and stays online. The daily
+copy needs a key that can only read the four result tables (`docs/aws_setup.md`). Until that key is saved, the files are
+rebuilt and uploaded by hand.
+
 ## Components
 
 | Component | Choice | Why |

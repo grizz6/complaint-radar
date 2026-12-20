@@ -165,3 +165,7 @@
   yardstick, and more to click: the yardstick, the problem every bank is judged on, and the map's yearly change.
 - **Website redesign (2026-12-15):** new colors and layout, plainer menu names, a footer that stays at the bottom, a large
   bar to ask in, and a section where the classifier reads a complaint and shows what decided its answer.
+- **Fresh numbers and phone names (2026-12-20):** the website's data files were rebuilt from the December 20 result
+  tables. The period is unchanged, no bank changes place, and the 24 banks ranked by deposits went from 254,884 to
+  255,113 complaints as the CFPB added late complaints. On phones, the radar's larger names now sit beside a dot where
+  below it would cover a neighbor; no name touches another bank at any width from 320 to 1920 pixels.
